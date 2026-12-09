@@ -38,7 +38,9 @@ Useful options of `drive.py`:
 | Option | Default | Meaning |
 |---|---|---|
 | `--distance` | 4.0 | Forward distance [m]; the bed is sized to it |
-| `--speed` | 0.10 | Commanded speed [m/s], as in the Gazebo/MuJoCo demos |
+| `--flat-ground` | off | No regolith: drive on a rigid plane, MuJoCo only, CUDA-graph stepped. Adds a 0.12 m ramp (2.2–6.2 m ahead) and a block beside the path, and drives 9 m to cross the ramp: about 1.5 min with all sensors (see below) |
+| `--no-obstacles` | off | With `--flat-ground`: no ramp or block, default distance 4 m |
+| `--speed` | 0.20 | Commanded speed [m/s]. The Gazebo/MuJoCo demos, the benchmarks and the reference run below use 0.10 |
 | `--bed-depth` | 0.30 | Regolith depth [m] |
 | `--voxel` | 0.04 | MPM voxel size [m]; 8 particles per voxel |
 | `--no-sensors` | off | Skip cameras/lidar (dynamics only) |
@@ -50,9 +52,11 @@ Useful options of `drive.py`:
 
 The run settles for 2 s, ramps up to speed over 2 s, drives until the base
 has moved 4 m, then coasts for 1 s. On an RTX A2000 Laptop GPU (4 GB) it
-takes about 33 s of wall time per simulated second (real-time factor 0.030),
-so roughly 27 minutes in total. The GPU memory peak is about 2.5 GB. See
-[Performance](#performance-benchmarkpy) for how this scales with particle count.
+takes about 33 s of wall time per simulated second (real-time factor 0.030).
+At the default 0.20 m/s that is about 25 s of simulated time, so roughly
+14 minutes in total (estimated); at 0.10 m/s, 27 minutes (measured). The GPU memory peak is
+about 2.5 GB. See [Performance](#performance-benchmarkpy) for how this
+scales with particle count.
 
 ### Outputs (`--output DIR`)
 
@@ -64,9 +68,19 @@ so roughly 27 minutes in total. The GPU memory peak is about 2.5 GB. See
 | `sensors/os1/NNNNN.npz` | OS1 scans in the same NPZ layout as the MuJoCo/Blender tools: `ranges_m[128,1024]`, `points_sensor_m`, `valid`, `origin_world_m`, `rotation_world_from_sensor`, `time_s` |
 | `sensors/camera_info.json` | The camera calibrations used |
 
+### Flat ground with a ramp
+
+`uv run drive.py --flat-ground` drives the rover 9 m at 0.20 m/s over a 0.12 m
+ramp, past a block. It takes about 100 s of wall time with all sensors, against
+about 27 min for the regolith drive. In the headless run with `--test`, it
+reached 9.03 m in 46 s after the settle phase. It climbed 9 cm, pitched at
+most 3.7° on the slopes, slipped at most 7 %, and drifted 7 mm sideways.
+
+![Rover climbing the ramp on flat ground, with the block ahead](docs/flat_ground_ramp.png)
+
 ## Result of the reference run
 
-`uv run drive.py --viewer null --test --output output/drive_4m` produced these results (RTX A2000 Laptop, 27 min wall time):
+`uv run drive.py --viewer null --test --speed 0.10 --output output/drive_4m` produced these results (RTX A2000 Laptop, 27 min wall time). This run predates the 0.20 m/s default:
 
 | Metric | Value |
 |---|---|

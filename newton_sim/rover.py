@@ -167,6 +167,12 @@ def yaw_of(q) -> float:
     return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
 
 
+def pitch_of(q) -> float:
+    """Pitch about +Y [rad]; positive is nose down (ROS FLU)."""
+    x, y, z, w = q
+    return math.asin(max(-1.0, min(1.0, 2.0 * (w * y - z * x))))
+
+
 def frame_world(body_q: np.ndarray, frame: tuple[int, wp.transform]) -> np.ndarray:
     """World pose ``[px, py, pz, qx, qy, qz, qw]`` of a fixed frame from host ``body_q``."""
     b, xf = frame
