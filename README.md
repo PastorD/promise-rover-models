@@ -66,6 +66,20 @@ The demo settles for two seconds and ramps the commanded speed over two more sec
 
 The six wheel actuators are torque-limited velocity servos. Four steering and two mast actuators are position servos. Actuator names are exposed in the XML. The two rockers and two bogies are passive. The rocker equality has finite solver compliance.
 
+### Ramp, block, lidar and camera
+
+`scripts/mujoco_obstacles.py` puts the rover in a world with obstacles. It is the same layout as the Newton flat-ground run: a 0.12 m ramp across the path at x = 2.2–6.2 m and a 0.6 m block beside it. They are added at load time, so `mujoco/promise.xml` is unchanged. The rover drives 9 m at 0.20 m/s. The 10 Hz OS1 scan is drawn as red points in the 3D view, and one turret camera is shown in the corner (`--camera`, default `stereo_left`). The head is pitched 0.35 rad down (`--head-pitch`) so the camera sees the ground ahead.
+
+```bash
+uv run --python 3.12 --with mujoco==4.0.0 scripts/mujoco_obstacles.py
+MUJOCO_GL=egl uv run --python 3.12 --with mujoco==4.0.0 --with pillow \
+  scripts/mujoco_obstacles.py --headless --screenshot previews/mujoco_obstacles.png
+```
+
+![MuJoCo: rover climbing the ramp, OS1 scan in red, stereo_left camera inset](previews/mujoco_obstacles.png)
+
+The screenshot is taken at base x = 3.0 m, on the incline, pitched 3° nose up. The full 9 m run crosses the ramp without help. It rises 9 cm, pitches between −3.7° and +3.7°, drifts 9 mm sideways, and has no MuJoCo warnings. The rocker-differential residual stays under 0.0002 rad. The scan runs `mj_multiRay` on 8 threads, about 0.1 s per 131,072-ray scan instead of 0.55 s on one thread, with identical results.
+
 ## Run with ROS 2 Jazzy / Gazebo Harmonic
 
 The ROS package targets your Ubuntu 24.04 / Jazzy setup. Gazebo Harmonic is the intended Gazebo version. Install the dependencies in a ROS-enabled terminal:
