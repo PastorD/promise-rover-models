@@ -88,6 +88,14 @@ ros2 launch promise_description gazebo.launch.py
 
 The world uses Gazebo's Bullet Featherstone physics engine: the default DART engine ignores URDF mimic joints, which leaves the rocker differential unconstrained. The launch file adds the package's install folder to `GZ_SIM_RESOURCE_PATH` so Gazebo can find the meshes.
 
+The launch also opens RViz with `config/promise.rviz`. It shows the robot model, the filtered OS1 cloud (`/promise/os1/points`) and the `stereo_left` image, with `base_link` as the fixed frame, because no odometry is published. Use `rviz:=false` to skip it. The Gazebo window uses `config/gazebo_gui.config`, which opens on a view of the rover and the scene. The world `worlds/moon.sdf` adds five static shapes for the sensors to see: a box, cylinder, sphere and pillar 6–11 m ahead, and a wall at 15 m. All of them stay outside |y| = 1.8 m, so the rover can drive straight ahead for 14 m.
+
+![Gazebo: the rover and the test shapes](previews/gazebo_scene.png)
+
+![RViz: robot model, filtered OS1 cloud and the stereo_left image](previews/rviz_sensors.png)
+
+Both screenshots were taken after driving 1.5 m forward at 0.10 m/s.
+
 In another sourced terminal:
 
 ```bash
