@@ -80,6 +80,21 @@ MUJOCO_GL=egl uv run --python 3.12 --with mujoco==4.0.0 --with pillow \
 
 The screenshot is taken at base x = 3.0 m, on the incline, pitched 3° nose up. The full 9 m run crosses the ramp without help. It rises 9 cm, pitches between −3.7° and +3.7°, drifts 9 mm sideways, and has no MuJoCo warnings. The rocker-differential residual stays under 0.0002 rad. The scan runs `mj_multiRay` on 8 threads, about 0.1 s per 131,072-ray scan instead of 0.55 s on one thread, with identical results.
 
+## Run in Newton on lunar regolith
+
+[`newton_sim/`](newton_sim/) drives the rover 4 m over about 1.1 million particles of granular lunar regolith in NVIDIA Newton 1.8.0. The soil and the rover are coupled both ways, and the same cameras and OS1 lidar as in Gazebo are rendered. It needs an NVIDIA GPU with at least 4 GB of memory.
+
+```bash
+cd newton_sim
+uv sync
+uv run drive.py                 # regolith, interactive viewer
+uv run drive.py --flat-ground   # rigid ground with the ramp and block
+```
+
+![Newton: the rover after 1.6 m on the regolith bed, with wheel tracks behind it](newton_sim/docs/regolith_drive.png)
+
+The screenshot is taken after 1.6 m at 0.20 m/s. The wheels sink 1–3 cm and leave tracks in the bed. On an RTX A2000 Laptop GPU the regolith runs at a real-time factor of 0.03, so the 4 m drive takes about 14 minutes. See [newton_sim/README.md](newton_sim/README.md) for the regolith parameters, derived from the Lunar Sourcebook and Apollo data, and for the sensor outputs and benchmarks.
+
 ## Run with ROS 2 Jazzy / Gazebo Harmonic
 
 The ROS package targets your Ubuntu 24.04 / Jazzy setup. Gazebo Harmonic is the intended Gazebo version. Install the dependencies in a ROS-enabled terminal:
