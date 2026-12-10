@@ -1,6 +1,7 @@
 # Python
 __pycache__/
 *.pyc
+.vscode/
 
 # Blender backups and interrupted-save temp files
 *.blend1
@@ -13,3 +14,8 @@ source_assets/
 # Local build environments from the README rebuild steps
 .build-*/
 .vision/
+
+# ROS2 build, install, and log directories
+ros2/build/
+ros2/install/
+ros2/log/

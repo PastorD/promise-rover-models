@@ -19,7 +19,7 @@ src = open('$SHARE/launch/gazebo.launch.py').read().replace("'-r '+", "'-r -s --
 ns = {}; exec(compile(src, 'gazebo.launch.py', 'exec'), ns)
 def generate_launch_description(): return ns['generate_launch_description']()
 PY
-setsid ros2 launch "$OUT/headless.launch.py" > "$OUT/launch.log" 2>&1 &
+setsid ros2 launch "$OUT/headless.launch.py" rviz:=false > "$OUT/launch.log" 2>&1 &
 LAUNCH=$!
 cleanup() { kill -INT -- -$LAUNCH 2>/dev/null; sleep 5; kill -9 -- -$LAUNCH 2>/dev/null; wait $LAUNCH 2>/dev/null; ros2 daemon stop >/dev/null 2>&1; }
 trap cleanup EXIT
