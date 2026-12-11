@@ -28,9 +28,15 @@ expanded=xacro.process_file(str(P/'urdf/promise.gazebo.urdf.xacro')).toxml();ero
 assert len(eroot.findall('.//sensor'))==5
 assert len(eroot.findall('ros2_control/joint'))==16
 report['gazebo_ros2']={'status':'STRUCTURAL_PASS_RUNTIME_NOT_RUN','xacro_expansion':'PASS','camera_sensors':4,'lidar_sensors':1,'ros2_control_joints':16,'runtime_reason':'Run scripts/gazebo_runtime_test.sh in a ROS 2 Jazzy / Gazebo Harmonic environment.'}
+classic=E.fromstring(xacro.process_file(str(P/'urdf/promise.gazebo_classic.urdf.xacro')).toxml())
+assert len(classic.findall('.//sensor'))==5 and len(classic.findall('ros2_control/joint'))==16
+assert len(classic.findall('gazebo/joint'))==5 and len(classic.findall('gazebo/link'))==3  # rocker differential linkage
+report['gazebo_classic']={'status':'STRUCTURAL_PASS_RUNTIME_NOT_RUN','xacro_expansion':'PASS','camera_sensors':4,'lidar_sensors':1,'ros2_control_joints':16,'differential_linkage_joints':5,'runtime_reason':'Run scripts/gazebo_classic_runtime_test.sh in a ROS 2 Jazzy / Gazebo Classic 11 environment.'}
 # Keep a recorded Gazebo runtime result; this script cannot run Gazebo itself.
 previous=json.loads((ROOT/'validation.json').read_text()).get('gazebo_ros2',{}) if (ROOT/'validation.json').is_file() else {}
 if previous.get('status')=='PASS' and 'runtime' in previous:report['gazebo_ros2']=previous
+previous=json.loads((ROOT/'validation.json').read_text()).get('gazebo_classic',{}) if (ROOT/'validation.json').is_file() else {}
+if previous.get('status')=='PASS' and 'runtime' in previous:report['gazebo_classic']=previous
 
 m=mujoco.MjModel.from_xml_path(str(ROOT/'mujoco/promise.xml'))
 assert mujoco.__version__.startswith('4.0');assert m.nu==12 and m.nv==22

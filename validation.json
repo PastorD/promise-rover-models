@@ -58,6 +58,109 @@
     "stereo_left_image_encoding": "rgb8",
     "launch_log_errors": 0
   },
+  "gazebo_classic": {
+    "status": "PASS",
+    "runtime": "Gazebo Classic 11.15.1 (ODE quickstep, 200 iterations), gazebo_ros_pkgs ros2 branch, gazebo_ros2_control 0.7.6, ROS 2 Jazzy, headless gzserver, Ubuntu 24.04 (Docker image from ros2/gazebo_classic/Dockerfile)",
+    "xacro_expansion": "PASS",
+    "camera_sensors": 4,
+    "lidar_sensors": 1,
+    "ros2_control_joints": 16,
+    "differential_linkage_joints": 5,
+    "controllers_active": [
+      "joint_state_broadcaster",
+      "wheel_controller",
+      "steering_controller",
+      "mast_controller"
+    ],
+    "cmd_vel_0.10_m_s_for_15_s": {
+      "wheel_rotation_rad": {
+        "front_left_wheel_joint": 5.595,
+        "front_right_wheel_joint": 5.598,
+        "middle_left_wheel_joint": 5.584,
+        "middle_right_wheel_joint": 5.592,
+        "rear_left_wheel_joint": 5.584,
+        "rear_right_wheel_joint": 5.587
+      },
+      "distance_m": 1.4731,
+      "lateral_drift_m": 0.0005,
+      "final_base_rpy_rad": [
+        5e-05,
+        0.00012,
+        0.00031
+      ]
+    },
+    "rocker_differential_sum_after_drive_rad": 0.00045,
+    "front_left_wheel_lift_350_N_1_s": {
+      "peak_rockers_rad": [
+        -0.1657,
+        0.1663
+      ],
+      "max_rocker_sum_rad": 0.00089,
+      "rockers_after_settling_rad": [
+        0.0003,
+        0.0002
+      ]
+    },
+    "mast_command_[0.4,-0.2]_reached_rad": [
+      0.4,
+      -0.2
+    ],
+    "os1_filtered_cloud": {
+      "frame": "os1_lidar_frame",
+      "height": 1,
+      "width": 50832,
+      "finite_points": 23630,
+      "min_range": 3.649959087371826,
+      "median_range": 5.771977424621582
+    },
+    "camera_images": {
+      "stereo_left": {
+        "width": 1280,
+        "height": 720,
+        "encoding": "rgb8",
+        "frame": "stereo_left_optical_frame"
+      },
+      "stereo_right": {
+        "width": 1280,
+        "height": 720,
+        "encoding": "rgb8",
+        "frame": "stereo_right_optical_frame"
+      },
+      "dashcam_left": {
+        "width": 1280,
+        "height": 720,
+        "encoding": "rgb8",
+        "frame": "dashcam_left_optical_frame"
+      },
+      "dashcam_right": {
+        "width": 1280,
+        "height": 720,
+        "encoding": "rgb8",
+        "frame": "dashcam_right_optical_frame"
+      }
+    },
+    "stereo_right_camera_info_p": [
+      914.01518769,
+      0,
+      639.5,
+      -365.60607508,
+      0,
+      914.01518769,
+      359.5,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    "launch_log_errors": 0,
+    "ode_lcp_messages": 0,
+    "known_differences": [
+      "Filtered OS1 cloud averages about 7 Hz (raw plugin output 10 Hz)",
+      "Raw cloud is unorganized (height 1)",
+      "gzserver aborts with double free on shutdown, also with an empty world"
+    ]
+  },
   "mujoco": {
     "version": "4.0.0",
     "nq": 23,

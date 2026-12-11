@@ -113,6 +113,73 @@ bridge.append(dict(ros_topic_name='/promise/os1/points_raw',gz_topic_name='/prom
 (P/'config/bridge.yaml').write_text(json.dumps(bridge,indent=2));(P/'config/os1_rev8_profile.json').write_text(json.dumps(lidar,indent=2))
 shutil.copy2(ROOT/'scripts/sensor_rays.py',P/'scripts/sensor_rays.py')
 
+# ROS 2 Jazzy / Gazebo Classic 11 wrapper. gazebo_ros2_control drives the joints with effort PIDs, which
+# respect the URDF effort limits; its plain velocity/position interfaces would set joint states directly.
+# Same topics as the Harmonic wrapper; the camera plugins publish the calibrated camera_info themselves.
+x=E.Element('robot',{'xmlns:xacro':'http://www.ros.org/wiki/xacro','name':'promise'})
+sub(x,'xacro:include',filename='$(find promise_description)/urdf/promise.urdf')
+control=sub(x,'ros2_control',name='GazeboSystem',type='system');sub(sub(control,'hardware'),'plugin').text='gazebo_ros2_control/GazeboSystem'
+# Proportional-derivative only: with gazebo_ros2_control's anti-windup setting the integral is never clamped.
+# The zero integral clamps must be given; the plugin's default lower clamp is positive, which control_toolbox rejects.
+wheel_pid=dict(kp=200,ki=0,kd=0,max_integral_error=0,min_integral_error=0);servo_pid=dict(kp=350,ki=0,kd=45,max_integral_error=0,min_integral_error=0)
+for name,l in L.items():
+    if not l['joint'] or l['type']=='fixed':continue
+    # mimic="false": the linkage below couples the rockers; otherwise gazebo_ros2_control would also set the mimic joint's position.
+    j=sub(control,'joint',name=l['joint'],**({'mimic':'false'} if l['mimic'] else {}))
+    if name.endswith('_wheel'):mode,gains='vel',wheel_pid
+    elif name.endswith('_steer') or name in ['mast_yaw_link','head_pitch_link']:mode,gains='pos',servo_pid
+    else:mode=None
+    if mode:
+        for k,v in gains.items():sub(j,'param',name=mode+'_'+k).text=str(v)
+        sub(j,'command_interface',name={'vel':'velocity','pos':'position'}[mode]+'_pid')
+    for interface in ['position','velocity','effort']:sub(j,'state_interface',name=interface)
+gaz=sub(x,'gazebo');plugin=sub(gaz,'plugin',filename='libgazebo_ros2_control.so',name='gazebo_ros2_control');sub(plugin,'parameters').text='$(find promise_description)/config/controllers.yaml';sub(plugin,'hold_joints').text='false'
+for name,l in L.items():
+    if name.endswith('_wheel'):
+        g=sub(x,'gazebo',reference=name)
+        # ODE needs a stiffer contact damping than Harmonic's 100: with kd = 100 the parked rover creeps ~2 mm/s.
+        for k,val in [('mu1',.9),('mu2',.9),('kp',1000000),('kd',30000),('selfCollide','false')]:sub(g,k).text=str(val)
+for c in spec['cameras']:
+    g=sub(x,'gazebo',reference=c['parent']);s=sub(g,'sensor',name=c['name'],type='camera');sub(s,'pose').text=f(posrel(c['position'],L[c['parent']]['anchor']))+' 0 0 0';sub(s,'always_on').text='true';sub(s,'update_rate').text=str(c['rate'])
+    cam=sub(s,'camera',name=c['name']);sub(cam,'horizontal_fov').text=str(c['hfov']);im=sub(cam,'image');sub(im,'width').text=str(c['width']);sub(im,'height').text=str(c['height']);sub(im,'format').text='R8G8B8';clip=sub(cam,'clip');sub(clip,'near').text='.05';sub(clip,'far').text='100'
+    p=sub(s,'plugin',name=c['name']+'_ros',filename='libgazebo_ros_camera.so');ros=sub(p,'ros');sub(ros,'namespace').text='/promise';sub(ros,'remapping').text=f"{c['name']}/image_raw:={c['name']}/image"
+    # Principal point and Tx as in config/*_calibration.yaml; the plugin's default cx is (width+1)/2.
+    sub(p,'camera_name').text=c['name'];sub(p,'frame_name').text=c['name']+'_optical_frame';sub(p,'cx').text=str((c['width']-1)/2);sub(p,'cy').text=str((c['height']-1)/2);sub(p,'hack_baseline').text=str(c['baseline'] if c['name'].endswith('right') else 0)
+g=sub(x,'gazebo',reference=lidar['parent']);s=sub(g,'sensor',name='os1_rev8',type='gpu_ray')
+sub(s,'pose').text=f(lidar['optical_offset'])+' 0 0 0';sub(s,'always_on').text='true';sub(s,'update_rate').text=str(lidar['rate_hz']);sub(s,'visualize').text='false'
+ray=sub(s,'ray');scan=sub(ray,'scan')
+for axis,n,lo,hi in [('horizontal',lidar['columns'],0,2*math.pi*(1-1/lidar['columns'])),('vertical',lidar['channels'],math.radians(lidar['vertical_min_deg']),math.radians(lidar['vertical_max_deg']))]:
+    e=sub(scan,axis)
+    for k,v in [('samples',n),('resolution',1),('min_angle',lo),('max_angle',hi)]:sub(e,k).text=str(v)
+range_element=sub(ray,'range')
+for k,v in [('min',lidar['min_range_m']),('max',lidar['max_range_m']),('resolution',.001)]:sub(range_element,k).text=str(v)
+p=sub(s,'plugin',name='os1_rev8_ros',filename='libgazebo_ros_ray_sensor.so');ros=sub(p,'ros');sub(ros,'namespace').text='/promise';sub(ros,'remapping').text='~/out:=os1/points_raw'
+sub(p,'output_type').text='sensor_msgs/PointCloud2';sub(p,'frame_name').text=lidar['frame']
+# Gazebo Classic (sdformat 9) ignores URDF <mimic>, so the rocker differential is a closed linkage of SDF links
+# and joints, as on a real rocker-bogie: a bar pivoting on the body about +X, 0.6 m above the rocker pivots, with a
+# rod from each end down to a lever point 0.2 m ahead of that rocker's pivot. Then q_left + q_right = 0 to first
+# order: the residual is 1.4e-4 rad at 0.2 rad of rocker travel and 0.017 rad at the 0.65 rad limit.
+# The parts have no visuals or collisions and add 1.5 kg.
+lever,rise=.2,.6;bar_mass,rod_mass,bar_radius,rod_radius=1.,.25,.02,.01
+pivots={s:posrel(L['rocker_'+s]['anchor'],L['base_link']['anchor']) for s in ('left','right')};half=pivots['left'][1]
+bar=np.array([pivots['left'][0]+lever,0,pivots['left'][2]+rise])
+def sdf_link(parent,name,pos,mass,ixx,iyy,izz):
+    e=sub(parent,'link',name=name);sub(e,'pose').text=f(pos)+' 0 0 0';i=sub(e,'inertial');sub(i,'mass').text=str(mass);t=sub(i,'inertia')
+    for k,v in [('ixx',ixx),('iyy',iyy),('izz',izz),('ixy',0),('ixz',0),('iyz',0)]:sub(t,k).text=f'{v:.6g}'
+def sdf_joint(parent,name,kind,a,b,pos,*axes):
+    e=sub(parent,'joint',name=name,type=kind);sub(e,'pose').text=f(pos)+' 0 0 0';sub(e,'parent').text=a;sub(e,'child').text=b
+    for tag,xyz in zip(['axis','axis2'],axes):sub(sub(e,tag),'xyz').text=f(xyz)
+gaz=sub(x,'gazebo')
+sdf_link(gaz,'differential_bar',bar,bar_mass,bar_mass*(3*bar_radius**2+(2*half)**2)/12,bar_mass*bar_radius**2/2,bar_mass*(3*bar_radius**2+(2*half)**2)/12)
+sdf_joint(gaz,'differential_bar_joint','revolute','base_link','differential_bar',[0,0,0],[1,0,0])
+for side in ('left','right'):
+    y=pivots[side][1];rod='differential_rod_'+side
+    sdf_link(gaz,rod,bar+[0,y,-rise/2],rod_mass,rod_mass*(3*rod_radius**2+rise**2)/12,rod_mass*(3*rod_radius**2+rise**2)/12,rod_mass*rod_radius**2/2)
+    # A universal joint at the bar, so the rod cannot spin about its own axis; a ball joint at the rocker.
+    sdf_joint(gaz,rod+'_bar_joint','universal','differential_bar',rod,[0,0,rise/2],[1,0,0],[0,1,0])
+    sdf_joint(gaz,rod+'_rocker_joint','ball','rocker_'+side,rod,[0,0,-rise/2])
+write(x,P/'urdf/promise.gazebo_classic.urdf.xacro')
+
 # Native MJCF 4.0: six torque-limited velocity actuators, position servos,
 # passive rocker/bogie joints and an ideal differential equality constraint.
 m=E.Element('mujoco',model='PROMISE')
