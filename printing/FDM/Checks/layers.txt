@@ -1,0 +1,30 @@
+01-Chassis [170.44 120.    68.6 ] vol 720378 wt True bad 0 degenerate 0
+active 429 islands 0 [] overhangs 14 [(26.32, 121.61, [-84.32, -22.02, -74.27, 22.02]), (11.76, 117.96, [-45.33, -60.0, -39.31, 60.0]), (23.76, 117.96, [16.67, -60.0, 22.69, 60.0]), (4.72, 32.75, [-79.27, -49.7, 77.63, 49.7]), (15.92, 12.24, [84.4, -43.92, 85.22, 43.92]), (10.0, 11.07, [84.4, -43.92, 85.22, 43.92])]
+02-Power-pod [64.67 71.65 60.65] vol 122752 wt True bad 0 degenerate 0
+active 379 islands 0 [] overhangs 1 [(3.44, 130.97, [-6.47, -20.44, 6.47, -7.51])]
+03-Frame-L [204.2   69.17  36.6 ] vol 36366 wt True bad 0 degenerate 0
+active 229 islands 0 [] overhangs 0 []
+04-Frame-key [ 9.8   9.8  22.14] vol 865 wt True bad 0 degenerate 0
+active 138 islands 0 [] overhangs 0 []
+05-Wheel [14.14 14.14 12.4 ] vol 809 wt True bad 0 degenerate 0
+active 77 islands 0 [] overhangs 0 []
+05-Wheel [43.74 43.74 27.6 ] vol 13631 wt True bad 0 degenerate 0
+active 173 islands 0 [] overhangs 0 []
+03-Frame-R [204.2   69.17  36.6 ] vol 36366 wt True bad 0 degenerate 0
+active 229 islands 0 [] overhangs 0 []
+06-Mast [22.4 22.4 12.4] vol 2662 wt True bad 0 degenerate 0
+active 77 islands 0 [] overhangs 0 []
+06-Mast [14.14 14.14 68.6 ] vol 5473 wt True bad 0 degenerate 0
+active 429 islands 0 [] overhangs 0 []
+07-Camera [12.2 41.2 19. ] vol 6122 wt True bad 0 degenerate 0
+active 119 islands 0 [] overhangs 1 [(10.16, 27.87, [1.45, -2.99, 6.1, 2.99])]
+08-Drill-seat [39.75 27.05 19.8 ] vol 4669 wt True bad 0 degenerate 0
+active 124 islands 0 [] overhangs 0 []
+09-Drill-rail [14.14 14.14 12.4 ] vol 809 wt True bad 0 degenerate 0
+active 77 islands 0 [] overhangs 0 []
+09-Drill-rail [139.2   19.64  13.9 ] vol 15914 wt True bad 0 degenerate 0
+active 87 islands 0 [] overhangs 1 [(9.68, 1.98, [68.22, -0.71, 69.6, 0.71])]
+10-Auger [11.92 11.92  8.4 ] vol 590 wt True bad 0 degenerate 0
+active 52 islands 0 [] overhangs 0 []
+10-Auger [ 7.62  7.62 24.2 ] vol 597 wt True bad 0 degenerate 0
+active 151 islands 0 [] overhangs 0 []

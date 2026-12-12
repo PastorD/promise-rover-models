@@ -1,0 +1,61 @@
+kit/FDM/Loose-fit/A-Chassis.3mf
+  01-Chassis bodies 1 solid True bad 0 boundary loops 0
+  02-Power-pod bodies 1 solid True bad 0 boundary loops 0
+  06-Mast bodies 2 solid True bad 0 boundary loops 0
+  07-Camera bodies 1 solid True bad 0 boundary loops 0
+  08-Drill-seat bodies 1 solid True bad 0 boundary loops 0
+  09-Drill-rail bodies 2 solid True bad 0 boundary loops 0
+  10-Auger bodies 2 solid True bad 0 boundary loops 0
+  04-Frame-key bodies 1 solid True bad 0 boundary loops 0
+kit/FDM/Loose-fit/B-Running-gear.3mf
+  03-Frame-L bodies 1 solid True bad 0 boundary loops 0
+  03-Frame-R bodies 1 solid True bad 0 boundary loops 0
+  05-Wheel bodies 2 solid True bad 0 boundary loops 0
+kit/FDM/Plates/00-Check-fit.3mf
+  00-Bearing-test bodies 2 solid True bad 0 boundary loops 0
+  00-Hex-test bodies 1 solid True bad 0 boundary loops 0
+  00-Loose-test bodies 2 solid True bad 0 boundary loops 0
+kit/FDM/Plates/A-Chassis.3mf
+  01-Chassis bodies 1 solid True bad 0 boundary loops 0
+  02-Power-pod bodies 1 solid True bad 0 boundary loops 0
+  06-Mast bodies 2 solid True bad 0 boundary loops 0
+  07-Camera bodies 1 solid True bad 0 boundary loops 0
+  08-Drill-seat bodies 1 solid True bad 0 boundary loops 0
+  09-Drill-rail bodies 2 solid True bad 0 boundary loops 0
+  10-Auger bodies 2 solid True bad 0 boundary loops 0
+  04-Frame-key bodies 1 solid True bad 0 boundary loops 0
+kit/FDM/Plates/B-Running-gear.3mf
+  03-Frame-L bodies 1 solid True bad 0 boundary loops 0
+  03-Frame-R bodies 1 solid True bad 0 boundary loops 0
+  05-Wheel bodies 2 solid True bad 0 boundary loops 0
+Bearing gap 0.4
+0 positive volume collisions
+bbox [-137.6  -113.15    0.  ] [130.4  113.15 169.2 ]
+05-Wheel minimum across 72 angles 0.3943
+06-Mast minimum across 72 angles 0.3943
+09-Drill-rail minimum across 72 angles 0.3943
+10-Auger minimum across 72 angles 0.3968
+Bearing gap 0.5
+0 positive volume collisions
+bbox [-137.6  -113.15    0.  ] [130.4  113.15 169.2 ]
+05-Wheel minimum across 72 angles 0.4942
+05-Wheel loose [14.14 14.14 12.4 ] vol 809 wt True bad 0 degenerate 0
+active 77 islands 0 [] overhangs 0 []
+05-Wheel loose [43.74 43.74 27.6 ] vol 13574 wt True bad 0 degenerate 0
+active 173 islands 0 [] overhangs 0 []
+06-Mast minimum across 72 angles 0.4942
+06-Mast loose [22.4 22.4 12.4] vol 2605 wt True bad 0 degenerate 0
+active 77 islands 0 [] overhangs 0 []
+06-Mast loose [14.14 14.14 68.6 ] vol 5473 wt True bad 0 degenerate 0
+active 429 islands 0 [] overhangs 0 []
+09-Drill-rail minimum across 72 angles 0.4942
+09-Drill-rail loose [14.14 14.14 12.4 ] vol 809 wt True bad 0 degenerate 0
+active 77 islands 0 [] overhangs 0 []
+09-Drill-rail loose [139.2   19.64  13.9 ] vol 15857 wt True bad 0 degenerate 0
+active 87 islands 0 [] overhangs 1 [(9.68, 1.98, [68.22, -0.71, 69.6, 0.71])]
+10-Auger minimum across 72 angles 0.4967
+10-Auger loose [11.92 11.92  8.4 ] vol 568 wt True bad 0 degenerate 0
+active 52 islands 0 [] overhangs 0 []
+10-Auger loose [ 7.62  7.62 24.2 ] vol 597 wt True bad 0 degenerate 0
+active 151 islands 0 [] overhangs 0 []
+Reference GLB 28

@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Print the PROMISE rover · Resin and FDM</title>
+    <meta
+      name="description"
+      content="Print the PROMISE lunar rover on a resin or filament printer. Download the models, check bearing clearance and explore the assembly in 3D."
+    />
+    <link rel="stylesheet" href="assets/guide.css" />
+    <script src="assets/parts.js" defer></script>
+    <script src="assets/viewer.js" defer></script>
+  </head>
+  <body id="top">
+    <nav aria-label="Print guide">
+      <a class="brand" href="#top"
+        ><svg
+          aria-hidden="true"
+          width="44"
+          height="25"
+          fill="none"
+          viewBox="0 0 44 25"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+        >
+          <path d="M5 19 16 12l11 5 11 2 M9 8h24v5H9z M27 8V2h5 M10 8 6 4H2" />
+          <circle cx="5" cy="19" r="4" fill="white" />
+          <circle cx="22" cy="19" r="4" fill="white" />
+          <circle cx="38" cy="19" r="4" fill="white" />
+        </svg>
+        PROMISE</a
+      >
+      <a href="#resin">Resin</a><a href="#fdm">FDM</a><a href="#view">3D view</a
+      ><a href="#build">Assembly</a><a href="#ornament">Ornament</a
+      ><a class="repo" href="https://github.com/PastorD/promise-rover-models">GitHub</a>
+    </nav>
+    <main>
+      <header>
+        <div class="k">Lunar rover &nbsp; / &nbsp; Print guide</div>
+        <h1>Print the PROMISE rover</h1>
+        <p>
+          Choose a one-piece resin model or a larger FDM kit with six rolling wheels, a swiveling mast
+          and a folding drill.
+        </p>
+      </header>
+      <div class="cols choices">
+        <figure>
+          <a href="#resin"
+            ><img
+              src="assets/resin.jpg"
+              alt="One-piece blue-gray resin model viewed from its front right"
+            /><b>1:30 · Resin <span aria-hidden="true">↓</span></b></a
+          >
+          <figcaption>100.5 × 90.7 × 67.7 mm on its wheels</figcaption>
+        </figure>
+        <figure>
+          <a href="#fdm"
+            ><img
+              src="assets/lifted.jpg"
+              alt="Assembled FDM kit showing the drill raised and the mast turned"
+            /><b>1:12 · FDM <span aria-hidden="true">↓</span></b></a
+          >
+          <figcaption>268.0 × 226.3 × 169.2 mm with the drill stowed</figcaption>
+        </figure>
+      </div>
+      <small
+        >Renders show the actual meshes. Colors help identify parts. Choose filament colors in your
+        slicer. Both models have passed digital checks and still need a physical test print.</small
+      >
+      <!-- source-only -->
+      <div class="note">
+        <b>Local source copy.</b> To get the resin STL files and a single FDM ZIP, run
+        <code>python3 printing/build.py</code> from the repository root. Then open
+        <code>.build-printing/index.html</code>. The 3MF plates below are ready to open in your slicer.
+      </div>
+      <!-- end-source -->
+      <section id="resin">
+        <div class="k">01 &nbsp; / &nbsp; Phrozen Sonic Mini 8K</div>
+        <h2>Print in one piece</h2>
+        <div class="actions">
+          <a class="action" href="Resin/meshes/PROMISE-1-30-supported.ply.xz" download
+            >1:30 with supports · PLY.XZ</a
+          ><a href="#resin-files">Compare all four versions ↓</a>
+        </div>
+        <div class="two">
+          <div>
+            <p>
+              Start with <code>PROMISE-1-30-supported.stl</code>. Import in millimeters, center it at
+              100%, and put the raft flat at Z = 0. Keep the saved rotation. Leave automatic supports,
+              hollowing and any extra raft off.
+            </p>
+            <div class="note">
+              <b>Check the short axis in preview.</b> The included base and supports use 69.92 mm of the
+              72 mm nominal width. Centering gives about 1.04 mm on each side. If your profile clips the
+              edge, use the 1:32 angled file and add your own supports.
+            </div>
+            <p>
+              Use your calibrated resin profile. Start at 0.05 mm layers with a tough or ABS-like resin.
+              Inspect the first layers, the wheel rims, the mast and the underside of the power unit in
+              the final slice preview. Use the resin manufacturer's washing and post-curing instructions.
+            </p>
+          </div>
+          <figure>
+            <img
+              src="assets/anchors.jpg"
+              alt="Cross-braced resin supports and raft shown in orange below rover"
+            />
+            <figcaption>
+              Support layout with the raft and contacts highlighted. The supported STL contains the rover
+              and scaffold together.
+            </figcaption>
+          </figure>
+        </div>
+        <h3 id="resin-files">Choose a resin file</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Download</th>
+                <th>Printed envelope, mm</th>
+                <th>Solid volume</th>
+                <th>Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-30-supported.ply.xz"
+                    >1:30 supported · PLY.XZ</a
+                  >
+                </td>
+                <td>125.16 × 69.92 × 125.06</td>
+                <td>89.5 mL</td>
+                <td>Ready to slice with the integrated support tree.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-30-angled.ply.xz">1:30 angled · PLY.XZ</a>
+                </td>
+                <td>121.24 × 68.09 × 118.06</td>
+                <td>64.2 mL</td>
+                <td>Add supports and a raft. Lift about 7 mm first.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-32-angled.ply.xz">1:32 angled · PLY.XZ</a>
+                </td>
+                <td>113.67 × 66.58 × 110.48</td>
+                <td>52.9 mL</td>
+                <td>More clearance for your own supports. Lift first.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-30-level.ply.xz">1:30 level · PLY.XZ</a>
+                </td>
+                <td>100.54 × 90.67 × 67.67</td>
+                <td>64.2 mL</td>
+                <td>For editing and display. Rotate before slicing.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The
+          <a href="Resin/PROMISE-1-30-repaired.glb.zip" download>repaired 1:30 model (GLB ZIP)</a> uses
+          meters with the Y axis up. The STL versions use millimeters. Only the supported file includes
+          the volume of its supports. Allow additional resin for the vat and handling losses.
+        </p>
+        <h3>Why 1:30 fits</h3>
+        <p>
+          The source spans about 3,018 × 2,719 × 2,030 mm. On its side the rover's height becomes the
+          narrow dimension. At 1:28 that alone takes about 72.5 mm. At 1:30 it takes 67.7 mm. The
+          supplied orientation puts one rear wheel first and avoids starting an entire side at once.
+        </p>
+        <p>
+          The chassis and instruments were solidified from the GLB. Thin wires, internal optics and loose
+          surface fragments were removed or integrated. The camera housing, wheel hubs, six curved spokes
+          per wheel and 48 tread ribs were rebuilt. The new spokes are roughly 1.3 mm thick at their
+          narrow section. Spaces between spokes and around the suspension stay open by design.
+        </p>
+        <p>
+          Clip the supports in sections. Start at the outside braces, keep the chassis supported and cut
+          fine contacts individually near the mast, drill and wheels. Inspect the inside of every rim for
+          remaining branches. Avoid pulling on a wheel or using the mast as a handle.
+        </p>
+      </section>
+      <section id="fdm">
+        <div class="k">02 &nbsp; / &nbsp; Elegoo Centauri Carbon</div>
+        <h2>Try the fit first</h2>
+        <div class="actions">
+          <a class="action" download href="FDM/Plates/00-Check-fit.3mf">Fit test · 3MF</a>
+          <!-- kit -->
+          <a href="#view">Explore the assembly in 3D ↓</a>
+        </div>
+        <p>
+          Open the geometry-only <code>Plates/00-Check-fit.3mf</code> with your Centauri Carbon profile.
+          Use the nozzle, print settings and filament you plan to use for the wheels. Keep the two nested
+          shells of each bearing together in one object.
+        </p>
+        <div class="two">
+          <div>
+            <h3>Which gap works?</h3>
+            <ol>
+              <li>
+                Let the test parts cool. Insert the center test key into each hub. Hold the key and
+                rotate the outside ring gently.
+              </li>
+              <li>
+                If the flat-tab ring turns smoothly, use the standard plates in <code>Plates</code>. Its
+                nominal radial gap is 0.40 mm.
+              </li>
+              <li>
+                If only the raised-tab ring moves, use the two plates in <code>Loose-fit</code>. They use
+                0.50 mm in all nine rotating joints.
+              </li>
+              <li>
+                If both stick, check first-layer spread and flow, then repeat the test. A tight hex key
+                calls for cleaning up the flats. The two sets have the same hex fit.
+              </li>
+            </ol>
+          </div>
+          <div>
+            <h3>Starting settings</h3>
+            <ul>
+              <li>Assumed 0.4 mm nozzle and PLA. Start at 0.16 mm layers with a 0.20 mm first layer.</li>
+              <li>
+                Use three or four walls, five top and bottom layers, and 12–18% infill. Four walls help
+                the axles and bracket.
+              </li>
+              <li>
+                Use the saved orientations. Disable supports, rafts, internal brims and gap-closing
+                repairs. Check the short socket bridges in the preview.
+              </li>
+              <li>
+                Keep scale at 100%. Leave the seams off the moving faces where possible. A first-layer
+                elephant-foot compensation near 0.15 mm is a starting point if the test shows spread.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="note">
+          <b>Choose one pair of A and B plates.</b> Both sets make the same rover. Printing both would
+          duplicate the 19 printed units. The test parts stay off the rover.
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Fit test result</th>
+                <th>Plate A</th>
+                <th>Plate B</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Flat tab turns · 0.40 mm</td>
+                <td><a download href="FDM/Plates/A-Chassis.3mf">Chassis · 3MF</a></td>
+                <td><a download href="FDM/Plates/B-Running-gear.3mf">Running gear · 3MF</a></td>
+              </tr>
+              <tr>
+                <td>Only raised tab turns · 0.50 mm</td>
+                <td><a download href="FDM/Loose-fit/A-Chassis.3mf">Loose chassis · 3MF</a></td>
+                <td><a download href="FDM/Loose-fit/B-Running-gear.3mf">Loose running gear · 3MF</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cols">
+          <figure>
+            <img
+              class="bed"
+              src="assets/plate-a.svg"
+              alt="Plate A with the body, mast, four keys and drill parts"
+            />
+            <figcaption>
+              <b>Plate A · 11 units</b><br />01 chassis, 02 power pod, four 04 keys, 06 mast, 07 camera,
+              08 drill seat, 09 drill rail and 10 auger.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              class="bed"
+              src="assets/plate-b.svg"
+              alt="Plate B with two side frames and six wheels"
+            />
+            <figcaption>
+              <b>Plate B · 8 units</b><br />03 left and right side frames, plus six 05 wheels. The
+              projections show the actual placements with the front of the bed at the bottom.
+            </figcaption>
+          </figure>
+        </div>
+        <p>
+          For different filament colors, print the numbered STL parts individually. Keep the wheel, mast,
+          rail and auger hubs intact. Use the
+          <a download href="FDM/PROMISE-assembled-reference.glb.zip">assembled rover (GLB ZIP)</a> as a
+          visual reference only.
+        </p>
+      </section>
+      <section id="view">
+        <div class="k">03 &nbsp; / &nbsp; Assembly viewer</div>
+        <h2>Explore the moving parts</h2>
+        <div id="canvasWrap" hidden>
+          <div class="bar">
+            <button id="reset">Reset</button><button id="separate">Explode / join</button
+            ><button id="deploy">Raise / stow</button><button id="plus" aria-label="Zoom in">+</button
+            ><button id="minus" aria-label="Zoom out">−</button>
+            <select id="part" aria-label="Highlight a part">
+              <option value="">Highlight a part</option>
+              <option value="01">01 · Chassis</option>
+              <option value="02">02 · Power pod</option>
+              <option value="03">03 · Side frames</option>
+              <option value="04">04 · Keys</option>
+              <option value="05">05 · Wheels</option>
+              <option value="06">06 · Mast</option>
+              <option value="07">07 · Camera</option>
+              <option value="08">08 · Drill seat</option>
+              <option value="09">09 · Rail</option>
+              <option value="10">10 · Auger</option>
+            </select>
+          </div>
+          <div class="stage">
+            <canvas id="orbit" aria-label="Interactive model of the FDM rover"></canvas
+            ><span>Drag to orbit · Use + or − to zoom</span>
+          </div>
+          <div class="sliders">
+            <label
+              >Explode <output id="explodeOut"></output
+              ><input id="explode" type="range" value="0" /></label
+            ><label
+              >Mast yaw <output id="yawOut"></output
+              ><input id="yaw" type="range" value="0" min="-180" max="180" /></label
+            ><label
+              >Drill lift <output id="pitchOut"></output
+              ><input type="range" id="pitch" value="0" max="90" /></label
+            ><label
+              >Roll &amp; spin <output id="spinOut"></output
+              ><input type="range" id="spin" value="0" max="360"
+            /></label>
+          </div>
+        </div>
+        <figure id="fallback">
+          <img src="assets/fdm.jpg" alt="FDM rover, rail stowed" />
+          <figcaption>
+            Enable WebGL 2 and JavaScript to rotate the assembly. The build steps below also work
+            offline.
+          </figcaption>
+        </figure>
+        <small
+          >Use the exploded view to see how parts fit together. Each wheel and the auger can spin
+          independently. The viewer moves them together for demonstration.</small
+        >
+      </section>
+      <section id="build">
+        <div class="k">04 &nbsp; / &nbsp; Assembly</div>
+        <h2>Join the fixed surfaces</h2>
+        <p>
+          Dry-fit everything before bonding. The squares and hexes locate parts. A small amount of gel
+          adhesive suitable for the filament secures the fixed joints. Keep liquid adhesive away from the
+          circular bearing gaps. No screws, bearings or metal axles are required.
+        </p>
+        <ol>
+          <li>
+            <b>Orient the chassis.</b> The two low square light arrays mark the front. Left and right
+            refer to looking forward from behind the rover. Test each captive joint for free movement
+            before assembly.
+          </li>
+          <li>
+            <b>Fit the rear power pod.</b> Push its two square tenons into the rear sockets. The round
+            recess faces backward and the ribbed top slopes upward toward the rear. Bond only the fixed
+            tenons and flat joint.
+          </li>
+          <li>
+            <b>Install the two frames.</b> The smooth side faces the body. The three hex posts point out,
+            with the longest at the middle wheel. The higher of the two key holes sits toward the nose.
+            Insert two keys from the outside of each frame, through the square holes and into the
+            chassis. Seat the heads flat. Set the chassis level while the joints cure.
+          </li>
+          <li>
+            <b>Fit the wheels.</b> Point each deep open rim outward. Slide the recessed wheel hub onto
+            the hex post from its flat print-bed side. Press on the small center insert until it meets
+            the raised shoulder. Use a dot of gel on a hex flat only. Spin the wheel to verify the spokes
+            and rim clear the frame.
+          </li>
+          <li>
+            <b>Mount the mast.</b> Place the camera on the square top peg with the lenses forward. Bond
+            the peg. Seat the wide foot in the circular deck recess. Bond the outermost edge of the foot
+            only. The central spindle needs the empty pocket below it to turn.
+          </li>
+          <li>
+            <b>Mount the drill.</b> Slide the central hex insert of the rail over the seat's post. Bond
+            only that inner insert. The long arm should lie rearward over the two deck stops. Set the
+            rectangular seat into the front deck slot with its peg pointing away from the camera mast.
+            Check the upward swing before bonding the seat.
+          </li>
+          <li>
+            <b>Add the auger.</b> Center the flat base of the auger cartridge on the square front face of
+            the rail, over the small circular relief. Touch gel to the stationary outer ring only. The
+            center and tip must turn together. Let the adhesive cure before rotating or rolling the
+            rover.
+          </li>
+        </ol>
+        <p>
+          The rail pivots roughly 90° and the auger spins. This is a free display hinge with no position
+          lock or drilling feed. The side frames reproduce the rocker and bogie outline in a fixed pose.
+          The tires roll without steering.
+        </p>
+      </section>
+      <section id="ornament">
+        <div class="two">
+          <figure>
+            <img
+              src="assets/ornament.jpg"
+              loading="lazy"
+              alt="Green and gold PROMISE ornament with the drill on the right"
+            />
+          </figure>
+          <div>
+            <div class="k">05 &nbsp; / &nbsp; Optional FDM print</div>
+            <h2>Tree ornament</h2>
+            <p>
+              Print the right-facing silhouette as one piece, flat back down, raised letters up. Use 100%
+              scale, no supports and no raft. The 4.8 mm hole takes a wire ornament hook.
+            </p>
+            <p>
+              For two colors, print the first 2.6 mm in the base color. Change filament for the final 0.6
+              mm of relief. With all layers at 0.20 mm, including the first, swap just before layer 14.
+            </p>
+            <div class="actions">
+              <a class="action" download href="Ornament/PROMISE-Ornament-Right.3mf">Ornament · 3MF</a
+              ><a download href="Ornament/PROMISE-Ornament-Right.stl">Ornament · STL</a>
+            </div>
+            <small>93.9 × 56.6 × 3.2 mm. The metal hook is separate.</small>
+          </div>
+        </div>
+      </section>
+      <section id="checks">
+        <div class="k">06 &nbsp; / &nbsp; Digital checks</div>
+        <h2>What was verified</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Resin mesh</td>
+                <td>
+                  Each exported mesh has one connected watertight shell with consistent winding. No open
+                  edges, non-manifold edges, degenerate faces or detected self-intersections.
+                </td>
+              </tr>
+              <tr>
+                <td>Supported layers</td>
+                <td>
+                  At 0.03, 0.04 and 0.05 mm, a geometric scan with 0.022 mm row spacing detected no new
+                  unsupported islands after the first layer at either sampling offset. Actual pixel
+                  rounding, exposure, resin and peel forces still matter.
+                </td>
+              </tr>
+              <tr>
+                <td>FDM geometry</td>
+                <td>
+                  Each standard or loose-fit STL has one or two closed solids. Nested pairs are
+                  intentional. Both pairs of production plates and the test plate re-opened with zero
+                  lib3mf warnings. Both sets of part cross-sections showed no floating starts at 0.16 mm.
+                </td>
+              </tr>
+              <tr>
+                <td>Motion</td>
+                <td>
+                  Zero positive-volume collisions in the assembled pose. The rail was checked every 5°
+                  from 0° through 90°, the mast every 30° and the wheels through one repeated spoke
+                  sector. Each type of bearing also cleared 72 angular samples at both gap settings. Fits
+                  and support removal have not been physically tested.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Design references</h3>
+        <p>
+          A PROMISE visualization derived from NASA/JPL-Caltech geometry provided the proportions, wheel
+          locations and compact mast. NASA's small Curiosity build uses paired side frames. Its detailed
+          version uses separate suspension parts and pins. Morethan3D's 1:12 Perseverance provides a
+          scale reference for a rolling model. The printable mechanisms here were designed for PROMISE.
+        </p>
+        <div class="links">
+          <a href="https://www.nasa.gov/mission/promise/">NASA · PROMISE and TRIDENT</a>
+          <a
+            href="https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/curiosity-rover-%28simplified%29/Build%20Instructions.pdf"
+            >NASA · Small Curiosity</a
+          >
+          <a
+            href="https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/curiosity-rover-%28detailed%29/Build%20Instructions.pdf"
+            >NASA · Detailed Curiosity</a
+          >
+          <a href="https://morethan3d.com/product/other-models/nasas-mars-rover-perseverance/"
+            >Morethan3D · Perseverance</a
+          >
+          <a href="https://us.phrozen3d.com/products/sonic-mini-8k">Phrozen · Mini 8K</a>
+          <a href="https://www.elegoo.com/products/centauri-carbon">Elegoo · Centauri Carbon</a>
+          <a href="https://help.prusa3d.com/article/modeling-with-3d-printing-in-mind_164135"
+            >Prusa · Moving clearances</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="#top">Back to top ↑</a>
+      <p>
+        Independent scale models based on NASA/JPL-Caltech visualization assets. No NASA endorsement is
+        implied. Dimensions are in millimeters unless noted.
+      </p>
+      <a href="https://github.com/PastorD/promise-rover-models">Project repository</a>
+    </footer>
+  </body>
+</html>

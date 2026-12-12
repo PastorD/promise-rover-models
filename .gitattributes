@@ -4,3 +4,11 @@
 *.blend filter=lfs diff=lfs merge=lfs -text
 *.glb   filter=lfs diff=lfs merge=lfs -text
 *.usdc  filter=lfs diff=lfs merge=lfs -text
+
+# Slicer inputs and compressed print masters are binary. Keep them usable without LFS.
+printing/**/*.stl binary
+printing/**/*.3mf binary
+printing/**/*.ply.xz binary
+printing/**/*.zip binary
+printing/assets/parts.js linguist-generated=true
+printing/assets/plate-*.svg linguist-generated=true
