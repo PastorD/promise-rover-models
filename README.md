@@ -2,11 +2,17 @@
 
 Built against NASA's **November 7, 2026 PROMISE announcement** and the public PROMISE visualization available on November 8, 2026. This is an articulated reconstruction for simulation and visualization, **not NASA flight CAD or a validated dynamics model**.
 
-All visible rover geometry is NASA's public PROMISE model (`promise-rover-draco-x2.glb` from the [interactive viewer](https://www.nasa.gov/moonbase/promise-model/)), at full resolution with NASA's materials and shading normals. It was split into rigid parts and given joints: NASA models each side's rocker-bogie as one mesh, so it is divided into rocker and bogie, and the mast into yaw and pitch parts. Joint axes are fitted to the bearing rings in NASA's geometry. The only additions are the recessed Ouster OS1 lidar, its open-front head enclosure and internal cradle.
+The main simulation geometry comes from NASA's public PROMISE model (`promise-rover-draco-x2.glb` from the [interactive viewer](https://www.nasa.gov/moonbase/promise-model/)), at full resolution with NASA's materials and shading normals. It was split into rigid parts and given joints: NASA models each side's rocker-bogie as one mesh, so it is divided into rocker and bogie, and the mast into yaw and pitch parts. Joint axes are fitted to the bearing rings in NASA's geometry. The only additions are the recessed Ouster OS1 lidar, its open-front head enclosure and internal cradle.
 
 ![PROMISE reconstruction](previews/promise_rover.png)
 
-**Revision 0.4:** rebuilt from NASA's public PROMISE model; previous revisions used Curiosity's body and suspension with Perseverance wheels. Four turret cameras and a CAD-derived Ouster OS1 Rev 8 lidar are included in every format. The OS1 is recessed inside the white mast enclosure, tilted down 22.5°, with a 150 × 92 mm front opening and an internal cradle. See [SENSORS.md](SENSORS.md) for the VisionSIM workflow, lidar activation, calibration assumptions and validation.
+**Revision 0.4:** rebuilt from NASA's public PROMISE model; previous revisions used Curiosity's body and suspension with Perseverance wheels. Four turret cameras and a CAD-derived Ouster OS1 Rev 8 lidar are included in every simulation format. The OS1 is recessed inside the white mast enclosure, tilted down 22.5°, with a 150 × 92 mm front opening and an internal cradle. See [SENSORS.md](SENSORS.md) for the VisionSIM workflow, lidar activation, calibration assumptions and validation.
+
+## 3D printing
+
+**[Open the illustrated print guide](https://pastord.github.io/promise-rover-models/)** · [Print files and offline instructions](printing/README.md) · [Interactive assembly](https://pastord.github.io/promise-rover-models/#view)
+
+The [1:30 resin model](printing/Resin/) prints in one piece on a Phrozen Sonic Mini 8K. The [1:12 FDM kit](printing/FDM/) has six rolling wheels, a rotating mast and a folding drill with a spinning auger. Print the [fit test](printing/FDM/Plates/00-Check-fit.3mf) before choosing plates for the Centauri Carbon. A [flat tree ornament](printing/Ornament/) is also available. These models have been checked digitally and await physical test prints.
 
 ## Files
 

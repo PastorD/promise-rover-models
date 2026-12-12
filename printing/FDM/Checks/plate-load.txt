@@ -1,0 +1,34 @@
+0 positive volume collisions
+bbox [-137.6  -113.15    0.  ] [130.4  113.15 169.2 ]
+01-Chassis shells 1 faces 5678 zero 0 valid True bad 0
+02-Power-pod shells 1 faces 700 zero 0 valid True bad 0
+03-Frame-L shells 1 faces 5622 zero 0 valid True bad 0
+04-Frame-key shells 1 faces 44 zero 0 valid True bad 0
+05-Wheel shells 2 faces 10826 zero 0 valid True bad 0
+03-Frame-R shells 1 faces 5622 zero 0 valid True bad 0
+06-Mast shells 2 faces 5036 zero 0 valid True bad 0
+07-Camera shells 1 faces 1808 zero 0 valid True bad 0
+08-Drill-seat shells 1 faces 448 zero 0 valid True bad 0
+09-Drill-rail shells 2 faces 3520 zero 0 valid True bad 0
+10-Auger shells 2 faces 5858 zero 0 valid True bad 0
+00-Bearing-test shells 2 faces 2932 zero 0 valid True bad 0
+00-Hex-test shells 1 faces 76 zero 0 valid True bad 0
+A-Chassis.3mf 0 warnings, objects 11
+bounds [[  8.78  18.     0.  ]
+ [248.34 216.9   68.6 ]]
+B-Running-gear.3mf 0 warnings, objects 8
+bounds [[ 25.9    7.42   0.  ]
+ [230.1  249.87  36.6 ]]
+00-Check-fit.3mf 0 warnings, objects 3
+bounds [[ 89.74 114.48   0.  ]
+ [164.26 133.52  13.7 ]]
+05-Wheel loose True 2 0 5.719723575884903e-06
+06-Mast loose True 2 0 0.001418778671563814
+09-Drill-rail loose True 2 0 0.006840311038104119
+10-Auger loose True 2 0 3.2446187869461383e-06
+A-Chassis.3mf 0 warnings, objects 11
+bounds [[  8.78  18.     0.  ]
+ [248.34 216.9   68.6 ]]
+B-Running-gear.3mf 0 warnings, objects 8
+bounds [[ 25.9    7.42   0.  ]
+ [230.1  249.87  36.6 ]]
