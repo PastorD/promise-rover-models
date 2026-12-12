@@ -179,6 +179,9 @@ for side in ('left','right'):
     sdf_joint(gaz,rod+'_bar_joint','universal','differential_bar',rod,[0,0,rise/2],[1,0,0],[0,1,0])
     sdf_joint(gaz,rod+'_rocker_joint','ball','rocker_'+side,rod,[0,0,-rise/2])
 write(x,P/'urdf/promise.gazebo_classic.urdf.xacro')
+# Per-mesh RGBA and emission, for launch files that set SDF materials per visual (apollo16.launch.py).
+(P/'config/visual_colours.json').write_text(json.dumps({v['mesh']:[f(MAT[v['material']]['rgba'][:3])+' 1',bool(MAT[v['material']].get('emission'))]
+    for l in L.values() for v in l['visuals']},indent=1))
 
 # Native MJCF 4.0: six torque-limited velocity actuators, position servos,
 # passive rocker/bogie joints and an ideal differential equality constraint.

@@ -202,6 +202,88 @@ Known differences from Harmonic:
 - The raw cloud is unorganized: one row of finite points, instead of 128 × 1024 with NaNs.
 - `gzserver` 11.15.1 built on Ubuntu 24.04 aborts with "double free or corruption" when it exits. This happens with an empty world too, and does not affect the run.
 
+### In the Apollo 16 lunar worlds
+
+`launch/apollo16.launch.py` puts PROMISE in the Apollo 16 terrains from the `apollo16_worlds` package. It loads the world with its sun and Earth ephemeris, frame provider and lunar lighting. It spawns `promise.gazebo_classic.urdf.xacro` with this package's controllers, `cmd_vel` adapter, lidar filter and RViz view.
+
+Run it in Docker. You need a colcon workspace whose `src` holds `apollo16_worlds` (with its Git LFS terrain pulled) and the packages its own launch files use. The host needs an NVIDIA GPU, the NVIDIA Container Toolkit and an X display. The commands below assume that workspace is at `~/lunar_ws`.
+
+1. Build the image once, from this repository's root (about 20 minutes):
+
+   ```bash
+   docker build -t promise-gzclassic:jazzy ros2/gazebo_classic
+   ```
+
+2. Start a container that keeps the build between sessions. It mounts the workspace's `src`, with this package added as `src/promise_description`:
+
+   ```bash
+   xhost +local:docker
+   docker run -d --name promise_apollo16 --gpus all -e NVIDIA_DRIVER_CAPABILITIES=all -e __GLX_VENDOR_LIBRARY_NAME=nvidia \
+     -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
+     -v ~/lunar_ws/src:/root/lunar_ws/src \
+     -v "$PWD/ros2/promise_description:/root/lunar_ws/src/promise_description" \
+     promise-gzclassic:jazzy sleep infinity
+   ```
+
+3. Build the workspace once (about 3 minutes). `gazebo_ros_pkgs` is already in the image, so any copy in the workspace is skipped:
+
+   ```bash
+   docker exec -it promise_apollo16 bash
+   source /opt/setup_gazebo_classic.bash
+   cd /root/lunar_ws
+   colcon build --symlink-install --packages-skip gazebo_dev gazebo_msgs gazebo_ros gazebo_plugins gazebo_ros_pkgs \
+     --cmake-args -DCMAKE_BUILD_TYPE=Release -DRMAGINE_DEPENDENCY_MODE=Local -DOGRE_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/OGRE-1.9.0
+   ```
+
+4. Launch, in the same shell. Gazebo and RViz open on the host display:
+
+   ```bash
+   source install/setup.bash
+   ros2 launch promise_description apollo16.launch.py               # Apollo16-Origin, 2048 DEM
+   ```
+
+5. Drive, from a second host terminal:
+
+   ```bash
+   docker exec -it promise_apollo16 bash -c 'source /opt/setup_gazebo_classic.bash && source /root/lunar_ws/install/setup.bash && \
+     ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.10}}"'
+   ```
+
+Later sessions only need `xhost +local:docker`, `docker start promise_apollo16`, and steps 4–5. Rerun step 3 after adding or changing C++ packages; launch, URDF and config edits take effect without rebuilding. Remove the container, and its build, with `docker rm -f promise_apollo16`.
+
+Notes on the build:
+
+- `build/`, `install/` and `log/` stay inside the container, under `/root/lunar_ws`. On the host, the container (running as root) creates two things in the workspace's `src`: an empty `promise_description` folder for the mount point, and the downloaded kernels below.
+- On its first build, `irg_frame_provider` downloads SPICE kernels from NAIF into its source folder (`irg_frame_provider/kernels`, which is in its `.gitignore`).
+- `--symlink-install` keeps `apollo16_worlds`' 6 GB of terrain from being copied into `install/`.
+- In an environment that already has Gazebo Classic 11 for Jazzy, build the same workspace with the same `colcon` command and launch it the same way. It also needs `gazebo_ros2_control` (`master` branch) in the workspace, and `gdal-bin` for the Apollo 16 frame provider.
+
+Launch arguments:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `site` | `Origin` | `Origin` or `SiteAA` |
+| `resolution` | `2048` | DEM resolution: `2048`, `4096` or `8192` |
+| `x`, `y`, `z`, `Y` | 0, 0, 1.5, 0 | Spawn pose [m, rad]. The rover drops onto the terrain |
+| `gui`, `rviz` | `true` | Start gzclient and RViz |
+| `follow` | `true` | Start the gzclient camera on the sunlit side of the rover and follow it |
+| `spawn_delay` | 5 | Seconds before spawning, so the terrain tiles finish loading |
+
+![PROMISE in the Apollo16-Origin world, 2048 DEM](previews/apollo16_gazebo.png)
+
+![RViz: robot model, filtered OS1 cloud of the Apollo 16 terrain and the stereo_left image](previews/apollo16_rviz.png)
+
+The Apollo 16 worlds light the scene with real solar irradiance (about 1361 W/m²), and their shaders and cameras use a matching exposure. Plain Collada materials would render saturated white, so the launch converts the rover to SDF. Every visual gets the worlds' physically lit rover shader material with its NASA colour, read from `config/visual_colours.json`. Each turret camera gets `libIRGCameraSimSensorPlugin.so` with the same exposure as the worlds' GUI camera. The scene is set on 1972-04-22 with a low morning sun in the east, so the follow camera looks at the lit side of the rover.
+
+`scripts/apollo16_drive_test.sh <workspace> <out_dir> [gui]` settles the rover, drives 0.10 m/s for 30 s, and records the distance, attitude, rocker differential and sensor rates. With `gui` it also saves screenshots of gzclient and RViz, like the two above. Results in Apollo16-Origin-2048, in the Docker image above on an RTX A2000 Laptop GPU:
+
+- The four controllers activate. The rover settles on the slope at 1.1° roll and 3.6° pitch (nose up).
+- Driving forward (+x, uphill) for 30 s covers 2.6–2.8 m over two runs. It climbs 0.18–0.19 m, pitches up to 5.6–5.9°, and drifts 5–6 cm sideways. All six wheels turn.
+- The rockers follow the terrain at ±0.02 rad, with no measurable differential error.
+- Headless, the real-time factor is 0.99, and the cameras and raw OS1 cloud run at 7–7.5 Hz of sim time. With gzclient and RViz open on the same GPU, they drop to about 2.5 Hz, and the real-time factor is 0.96.
+- The world references a `libWorldBoundsMonitorPlugin.so` that its workspace doesn't provide, so it fails to load. The world's wheel-track plugin is configured for another rover's wheel links and logs errors, and PROMISE leaves no tracks. Neither affects the drive.
+- The world uses ODE's direct (`world`) solver at 2 ms, which logs 50–120 "LCP internal error" messages per run.
+
 ## Blender and GLB
 
 Open `blender/promise_wheel_animation.blend` in **Blender 4.5 or newer** and press Space. Frames 1–240 are an eight-second loop at 30 fps. Each wheel turns about its own axle; the rover stays in place for this animation demonstration. The key at frame 241 closes one full revolution. The wheel animation is not a simulated vehicle trajectory.
@@ -232,6 +314,7 @@ The generated files were verified with Blender 4.5.3, MuJoCo **4.0.0**, yourdfpy
 | URDF and all referenced Collada meshes | Parsed successfully; 29 links, 16 movable joints; nominal transforms match the common specification |
 | Gazebo xacro | Expanded; four camera sensors, one GPU lidar and 16 ros2_control joint declarations |
 | Gazebo / ROS 2 runtime | Headless launch: all 176 visual meshes load; four controllers active; 0.10 m/s `cmd_vel` for 15 s drives 1.50 m straight with all wheels turning; rocker differential held at 0.0 rad; mast reaches commanded yaw/pitch; filtered OS1 cloud and camera images published; no errors in the launch log |
+| Apollo16-Origin-2048 runtime | Gazebo Classic 11.15.1 with `apollo16_worlds`: four controllers active; 0.10 m/s `cmd_vel` for 30 s drives 2.6–2.8 m uphill; rocker differential error below 1e-5 rad; cameras and OS1 at about 7 Hz of sim time headless; real-time factor 0.99 |
 | Gazebo Classic 11 / ROS 2 runtime | Headless gzserver 11.15.1: four controllers active; 0.10 m/s `cmd_vel` for 15 s drives 1.44–1.47 m straight; a 350 N front-left wheel lift swings the rockers ±0.15 rad with at most 0.0009 rad differential error; mast reaches commanded yaw/pitch; four 1280 × 720 camera streams with calibrated `camera_info`; filtered OS1 cloud published; real-time factor 0.98–1.0; no errors in the launch log |
 | MuJoCo stationary / forward / turning tests | Passed, finite state, zero numerical warnings, all six wheels touching ground at each test end |
 | MuJoCo forward run | 12 s simulated; approximately 0.862 m traveled after settling / acceleration |

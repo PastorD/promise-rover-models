@@ -1,6 +1,7 @@
 # ROS 2 Jazzy + Gazebo Classic 11 for promise_description/launch/gazebo_classic.launch.py.
 # Gazebo Classic is not packaged for Ubuntu 24.04, so it is built from source (gazebo11 branch, 11.15.1), with
-# gazebo_ros_pkgs (ros2 branch) and gazebo_ros2_control (master, the branch for Jazzy). See the main README.
+# gazebo_ros_pkgs (ros2 branch) and gazebo_ros2_control (master, the branch for Jazzy), plus the system packages
+# that the Apollo 16 lunar worlds' workspace needs. See the main README.
 #   docker build -t promise-gzclassic:jazzy ros2/gazebo_classic
 FROM osrf/ros:jazzy-desktop-full
 SHELL ["/bin/bash", "-c"]
@@ -44,6 +45,13 @@ RUN mkdir -p /opt/gzros/src && cd /opt/gzros/src \
  && source /opt/gazebo_classic/install/share/gazebo/setup.bash \
  && colcon build --merge-install --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
  && rm -rf build log
+# Build dependencies of the Apollo 16 worlds' workspace (rmagine, irg_open, irg_open_gazebo and its rover
+# packages), and the tools scripts/apollo16_drive_test.sh uses for screenshots.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libembree-dev libassimp-dev libglew-dev libeigen3-dev libjsoncpp-dev libyaml-cpp-dev doxygen gdal-bin \
+      ros-jazzy-robot-localization ros-jazzy-nav2-msgs ros-jazzy-rqt-gui-cpp ros-jazzy-control-msgs ros-jazzy-rqt \
+      ros-jazzy-rqt-common-plugins ros-jazzy-diagnostic-msgs x11-utils imagemagick \
+ && rm -rf /var/lib/apt/lists/*
 RUN printf '%s\n' 'source /opt/ros/jazzy/setup.bash' 'source /opt/gazebo_classic/install/setup.bash' \
       'source /opt/gazebo_classic/install/share/gazebo/setup.bash' 'source /opt/gzros/install/setup.bash' > /opt/setup_gazebo_classic.bash \
  && echo 'source /opt/setup_gazebo_classic.bash' >> /root/.bashrc

@@ -37,6 +37,8 @@ previous=json.loads((ROOT/'validation.json').read_text()).get('gazebo_ros2',{}) 
 if previous.get('status')=='PASS' and 'runtime' in previous:report['gazebo_ros2']=previous
 previous=json.loads((ROOT/'validation.json').read_text()).get('gazebo_classic',{}) if (ROOT/'validation.json').is_file() else {}
 if previous.get('status')=='PASS' and 'runtime' in previous:report['gazebo_classic']=previous
+previous=json.loads((ROOT/'validation.json').read_text()).get('apollo16',{}) if (ROOT/'validation.json').is_file() else {}
+if previous.get('status')=='PASS' and 'runtime' in previous:report['apollo16']=previous
 
 m=mujoco.MjModel.from_xml_path(str(ROOT/'mujoco/promise.xml'))
 assert mujoco.__version__.startswith('4.0');assert m.nu==12 and m.nv==22

@@ -161,6 +161,107 @@
       "gzserver aborts with double free on shutdown, also with an empty world"
     ]
   },
+  "apollo16": {
+    "status": "PASS",
+    "runtime": "apollo16_worlds Apollo16-Origin-tiles-2048.world, Gazebo Classic 11.15.1, ROS 2 Jazzy, headless gzserver (Docker image from ros2/gazebo_classic/Dockerfile)",
+    "launch": "ros2 launch promise_description apollo16.launch.py",
+    "test": "scripts/apollo16_drive_test.sh",
+    "controllers_active": [
+      "joint_state_broadcaster",
+      "wheel_controller",
+      "steering_controller",
+      "mast_controller"
+    ],
+    "runs": [
+      {
+        "settled_position_m": [
+          -0.053,
+          -0.0168,
+          0.9667
+        ],
+        "settled_rpy_deg": [
+          1.07,
+          -3.6,
+          -0.09
+        ],
+        "final_position_m": [
+          2.7306,
+          -0.0737,
+          1.1575
+        ],
+        "final_rpy_deg": [
+          3.82,
+          -5.38,
+          0.16
+        ],
+        "distance_m": 2.784,
+        "real_time_factor": 0.987,
+        "wheel_rotation_rad": {
+          "front_left_wheel_joint": 11.171,
+          "front_right_wheel_joint": 11.282,
+          "middle_left_wheel_joint": 11.175,
+          "middle_right_wheel_joint": 11.17,
+          "rear_left_wheel_joint": 10.593,
+          "rear_right_wheel_joint": 10.585
+        },
+        "max_rocker_sum_while_driving_rad": 0.0,
+        "final_rockers_rad": [
+          -0.0196,
+          0.0196
+        ],
+        "sim_time_rates_hz": {
+          "os1_points_raw": 7.5,
+          "os1_points": 6.6,
+          "stereo_left_camera_info": 7.5
+        }
+      },
+      {
+        "settled_position_m": [
+          -0.0537,
+          -0.0168,
+          0.9667
+        ],
+        "settled_rpy_deg": [
+          1.07,
+          -3.6,
+          -0.09
+        ],
+        "final_position_m": [
+          2.5529,
+          -0.0616,
+          1.1444
+        ],
+        "final_rpy_deg": [
+          3.41,
+          -5.68,
+          -0.54
+        ],
+        "distance_m": 2.607,
+        "real_time_factor": 0.99,
+        "wheel_rotation_rad": {
+          "front_left_wheel_joint": 10.59,
+          "front_right_wheel_joint": 10.441,
+          "middle_left_wheel_joint": 10.473,
+          "middle_right_wheel_joint": 10.375,
+          "rear_left_wheel_joint": 9.949,
+          "rear_right_wheel_joint": 9.907
+        },
+        "max_rocker_sum_while_driving_rad": 0.0,
+        "final_rockers_rad": [
+          -0.0178,
+          0.0178
+        ],
+        "sim_time_rates_hz": {
+          "os1_points_raw": 7.27,
+          "os1_points": 6.36,
+          "stereo_left_camera_info": 7.18
+        }
+      }
+    ],
+    "launch_log_errors": [
+      "libWorldBoundsMonitorPlugin.so not found (referenced by the world, not provided by its workspace)"
+    ]
+  },
   "mujoco": {
     "version": "4.0.0",
     "nq": 23,
