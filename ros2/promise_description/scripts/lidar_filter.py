@@ -27,15 +27,18 @@ def filter_cloud(message,profile):
 def main():
     import rclpy
     from rclpy.node import Node
-    from rclpy.qos import qos_profile_sensor_data
+    from rclpy.qos import QoSProfile,ReliabilityPolicy,qos_profile_sensor_data
     from sensor_msgs.msg import PointCloud2
     class Filter(Node):
         def __init__(self):
             super().__init__('os1_aperture_filter')
-            self.declare_parameter('profile','')
+            self.declare_parameter('profile','');self.declare_parameter('reliable',False)
             self.profile=json.loads(Path(self.get_parameter('profile').value).read_text())
             self.publisher=self.create_publisher(PointCloud2,'/promise/os1/points',qos_profile_sensor_data)
-            self.subscription=self.create_subscription(PointCloud2,'/promise/os1/points_raw',self.receive,qos_profile_sensor_data)
+            # Gazebo Classic publishes the raw cloud reliably, and a best-effort subscription loses about half of its ~1 MB
+            # clouds; the Harmonic bridge publishes best effort, which a reliable subscription would not receive at all.
+            qos=QoSProfile(depth=5,reliability=ReliabilityPolicy.RELIABLE) if self.get_parameter('reliable').value else qos_profile_sensor_data
+            self.subscription=self.create_subscription(PointCloud2,'/promise/os1/points_raw',self.receive,qos)
         def receive(self,message):
             if message.header.frame_id.lstrip('/')!=self.profile['frame']:
                 self.get_logger().error('OS1 aperture filter requires XYZ in '+self.profile['frame']);return

@@ -16,6 +16,7 @@ Keep the folder structure intact: URDF, MJCF and USD use the accompanying mesh f
 |---|---|---|
 | ROS 2 / Gazebo URDF | `ros2/promise_description/urdf/promise.urdf` | 29 links including sensor frames; 16 movable joints; inertials and simplified collisions; Collada meshes |
 | Gazebo configuration | `ros2/promise_description/urdf/promise.gazebo.urdf.xacro` | ROS 2 control, four cameras, OS1 GPU lidar, camera calibration, controller launch and a lunar-gravity world |
+| Gazebo Classic 11 configuration | `ros2/promise_description/urdf/promise.gazebo_classic.urdf.xacro` | gazebo_ros2_control, the same cameras, OS1 and topics, a rocker-differential linkage and a lunar-gravity world; see [Gazebo Classic 11](#gazebo-classic-11) |
 | MuJoCo 4.0 MJCF | `mujoco/promise.xml` | Native MJCF, floating base, 12 actuators, passive suspension, rocker differential, four cameras, IMU, OS1 user sensor/runner and ground |
 | General GLB | `glb/promise.glb` | glTF 2.0, NASA PBR materials, named link hierarchy and one six-wheel animation |
 | Animated Blender | `blender/promise_wheel_animation.blend` | Editable meshes, named link pivots, studio lights and an eight-second wheel loop |
@@ -149,6 +150,140 @@ Direct controller topics:
 
 The bare `promise.urdf` is useful for RViz, URDF importers or other simulators. The xacro wrapper adds Gazebo-specific control and sensors. Gazebo's ros2_control velocity/position command interfaces do not reproduce the same actuator servo dynamics as MJCF.
 
+### Gazebo Classic 11
+
+`urdf/promise.gazebo_classic.urdf.xacro` runs the same rover in Gazebo Classic 11 (tested with 11.15.1), with the same controllers, topics, RViz view and test shapes as the Harmonic launch:
+
+```bash
+ros2 launch promise_description gazebo_classic.launch.py            # gui:=false and rviz:=false are available
+```
+
+Gazebo Classic is not packaged for Ubuntu 24.04, so with Jazzy it must be built from source. `ros2/gazebo_classic/Dockerfile` builds Gazebo 11.15.1, `gazebo_ros_pkgs` (`ros2` branch) and `gazebo_ros2_control` (`master`, the Jazzy branch) on `osrf/ros:jazzy-desktop-full`. The build took 22 minutes here. The cameras and `gpu_ray` lidar need OpenGL, so the container needs the NVIDIA Container Toolkit for `--gpus all`:
+
+```bash
+docker build -t promise-gzclassic:jazzy ros2/gazebo_classic
+xhost +local:   # let the container open windows on this display
+docker run -it --rm --gpus all -e NVIDIA_DRIVER_CAPABILITIES=all -e __GLX_VENDOR_LIBRARY_NAME=nvidia \
+  -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v "$PWD/ros2/promise_description:/ws/src/promise_description" \
+  promise-gzclassic:jazzy bash -c 'source /opt/setup_gazebo_classic.bash && cd /ws && colcon build --symlink-install && \
+  source install/setup.bash && ros2 launch promise_description gazebo_classic.launch.py'
+```
+
+In an existing Gazebo Classic workspace, add this package and build it as usual. The launch sets `GAZEBO_MODEL_PATH` so Gazebo finds the meshes. `scripts/gazebo_classic_runtime_test.sh <workspace> <out_dir>` runs it headless and checks the controllers, the drive, the rocker differential, the mast, the lidar cloud and the cameras.
+
+![Gazebo Classic 11: the rover and the test shapes](previews/gazebo_classic_scene.png)
+
+![RViz with Gazebo Classic: robot model, filtered OS1 cloud and the stereo_left image](previews/rviz_classic_sensors.png)
+
+The Classic wrapper keeps `promise.urdf` unchanged. It differs from the Harmonic wrapper in these ways:
+
+| Item | Harmonic (`promise.gazebo.urdf.xacro`) | Classic (`promise.gazebo_classic.urdf.xacro`) |
+|---|---|---|
+| ros2_control | `gz_ros2_control/GazeboSimSystem` | `gazebo_ros2_control/GazeboSystem`. Wheels use `velocity_pid` (kp 200) and steering and mast use `position_pid` (kp 350, kd 45), so the joints are torque-driven within the URDF effort limits. Plain `velocity`/`position` would set the joint state directly |
+| Rocker differential | URDF `<mimic>` on Bullet Featherstone | Gazebo Classic ignores `<mimic>`. A closed linkage of SDF links and joints couples the rockers, as on a real rocker-bogie: a bar pivoting on the body 0.6 m above the rocker pivots, with a rod down to each rocker. It adds 1.5 kg and has no visuals or collisions. The coupling is exact to first order: the residual is 1.4e-4 rad at 0.2 rad of rocker travel |
+| Cameras | `camera` sensors bridged by `ros_gz_bridge`; `stereo_info.py` publishes `camera_info` | `camera` sensors with `libgazebo_ros_camera.so`, which publishes the same image and `camera_info` topics, with the calibration's principal point and the right-camera `-fx × baseline` |
+| OS1 | `gpu_lidar` | `gpu_ray` with `libgazebo_ros_ray_sensor.so`, publishing `/promise/os1/points_raw` for `lidar_filter.py` |
+| Physics | Bullet Featherstone, 1 ms | ODE quickstep, 200 iterations, 1 ms (`worlds/moon_classic.world`). ODE's direct solver logged thousands of LCP errors |
+| Wheel contact | kp 1e6, kd 100 | kp 1e6, kd 30000. With kd 100 the parked rover creeps forward about 2 mm/s in ODE |
+
+Headless results on an RTX A2000 Laptop GPU, in the Docker image above:
+
+- The four controllers activate.
+- 0.10 m/s for 15 s drives 1.44–1.47 m straight: 0.5 mm drift, all six wheels turning.
+- A 350 N lift on the front-left wheel swings the rockers about 0.15 rad in opposite directions, with at most 0.0009 rad of differential error. The rover settles back level afterwards.
+- The mast reaches its commanded yaw and pitch.
+- All four cameras publish 1280 × 720 images at 10 Hz, with the calibrated `camera_info`.
+- The filtered OS1 cloud shows the test shapes.
+- The real-time factor is 0.98–1.0, and the log has no errors.
+
+Known differences from Harmonic:
+
+- The filtered OS1 cloud averages about 7 Hz instead of 10 Hz. The plugin publishes the raw cloud reliably at 10 Hz, but some clouds are dropped before the filter. The Classic launch sets `lidar_filter.py`'s `reliable` parameter so it subscribes reliably, which raised the rate from about 5 Hz.
+- The raw cloud is unorganized: one row of finite points, instead of 128 × 1024 with NaNs.
+- `gzserver` 11.15.1 built on Ubuntu 24.04 aborts with "double free or corruption" when it exits. This happens with an empty world too, and does not affect the run.
+
+### In the Apollo 16 lunar worlds
+
+`launch/apollo16.launch.py` puts PROMISE in the Apollo 16 terrains from the `apollo16_worlds` package. It loads the world with its sun and Earth ephemeris, frame provider and lunar lighting. It spawns `promise.gazebo_classic.urdf.xacro` with this package's controllers, `cmd_vel` adapter, lidar filter and RViz view.
+
+Run it in Docker. You need a colcon workspace whose `src` holds `apollo16_worlds` (with its Git LFS terrain pulled) and the packages its own launch files use. The host needs an NVIDIA GPU, the NVIDIA Container Toolkit and an X display. The commands below assume that workspace is at `~/lunar_ws`.
+
+1. Build the image once, from this repository's root (about 20 minutes):
+
+   ```bash
+   docker build -t promise-gzclassic:jazzy ros2/gazebo_classic
+   ```
+
+2. Start a container that keeps the build between sessions. It mounts the workspace's `src`, with this package added as `src/promise_description`:
+
+   ```bash
+   xhost +local:docker
+   docker run -d --name promise_apollo16 --gpus all -e NVIDIA_DRIVER_CAPABILITIES=all -e __GLX_VENDOR_LIBRARY_NAME=nvidia \
+     -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
+     -v ~/lunar_ws/src:/root/lunar_ws/src \
+     -v "$PWD/ros2/promise_description:/root/lunar_ws/src/promise_description" \
+     promise-gzclassic:jazzy sleep infinity
+   ```
+
+3. Build the workspace once (about 3 minutes). `gazebo_ros_pkgs` is already in the image, so any copy in the workspace is skipped:
+
+   ```bash
+   docker exec -it promise_apollo16 bash
+   source /opt/setup_gazebo_classic.bash
+   cd /root/lunar_ws
+   colcon build --symlink-install --packages-skip gazebo_dev gazebo_msgs gazebo_ros gazebo_plugins gazebo_ros_pkgs \
+     --cmake-args -DCMAKE_BUILD_TYPE=Release -DRMAGINE_DEPENDENCY_MODE=Local -DOGRE_PLUGIN_DIR=/usr/lib/x86_64-linux-gnu/OGRE-1.9.0
+   ```
+
+4. Launch, in the same shell. Gazebo and RViz open on the host display:
+
+   ```bash
+   source install/setup.bash
+   ros2 launch promise_description apollo16.launch.py               # Apollo16-Origin, 2048 DEM
+   ```
+
+5. Drive, from a second host terminal:
+
+   ```bash
+   docker exec -it promise_apollo16 bash -c 'source /opt/setup_gazebo_classic.bash && source /root/lunar_ws/install/setup.bash && \
+     ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.10}}"'
+   ```
+
+Later sessions only need `xhost +local:docker`, `docker start promise_apollo16`, and steps 4–5. Rerun step 3 after adding or changing C++ packages; launch, URDF and config edits take effect without rebuilding. Remove the container, and its build, with `docker rm -f promise_apollo16`.
+
+Notes on the build:
+
+- `build/`, `install/` and `log/` stay inside the container, under `/root/lunar_ws`. On the host, the container (running as root) creates two things in the workspace's `src`: an empty `promise_description` folder for the mount point, and the downloaded kernels below.
+- On its first build, `irg_frame_provider` downloads SPICE kernels from NAIF into its source folder (`irg_frame_provider/kernels`, which is in its `.gitignore`).
+- `--symlink-install` keeps `apollo16_worlds`' 6 GB of terrain from being copied into `install/`.
+- In an environment that already has Gazebo Classic 11 for Jazzy, build the same workspace with the same `colcon` command and launch it the same way. It also needs `gazebo_ros2_control` (`master` branch) in the workspace, and `gdal-bin` for the Apollo 16 frame provider.
+
+Launch arguments:
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `site` | `Origin` | `Origin` or `SiteAA` |
+| `resolution` | `2048` | DEM resolution: `2048`, `4096` or `8192` |
+| `x`, `y`, `z`, `Y` | 0, 0, 1.5, 0 | Spawn pose [m, rad]. The rover drops onto the terrain |
+| `gui`, `rviz` | `true` | Start gzclient and RViz |
+| `follow` | `true` | Start the gzclient camera on the sunlit side of the rover and follow it |
+| `spawn_delay` | 5 | Seconds before spawning, so the terrain tiles finish loading |
+
+![PROMISE in the Apollo16-Origin world, 2048 DEM](previews/apollo16_gazebo.png)
+
+![RViz: robot model, filtered OS1 cloud of the Apollo 16 terrain and the stereo_left image](previews/apollo16_rviz.png)
+
+The Apollo 16 worlds light the scene with real solar irradiance (about 1361 W/m²), and their shaders and cameras use a matching exposure. Plain Collada materials would render saturated white, so the launch converts the rover to SDF. Every visual gets the worlds' physically lit rover shader material with its NASA colour, read from `config/visual_colours.json`. Each turret camera gets `libIRGCameraSimSensorPlugin.so` with the same exposure as the worlds' GUI camera. The scene is set on 1972-04-22 with a low morning sun in the east, so the follow camera looks at the lit side of the rover.
+
+`scripts/apollo16_drive_test.sh <workspace> <out_dir> [gui]` settles the rover, drives 0.10 m/s for 30 s, and records the distance, attitude, rocker differential and sensor rates. With `gui` it also saves screenshots of gzclient and RViz, like the two above. Results in Apollo16-Origin-2048, in the Docker image above on an RTX A2000 Laptop GPU:
+
+- The four controllers activate. The rover settles on the slope at 1.1° roll and 3.6° pitch (nose up).
+- Driving forward (+x, uphill) for 30 s covers 2.6–2.8 m over two runs. It climbs 0.18–0.19 m, pitches up to 5.6–5.9°, and drifts 5–6 cm sideways. All six wheels turn.
+- The rockers follow the terrain at ±0.02 rad, with no measurable differential error.
+- Headless, the real-time factor is 0.99, and the cameras and raw OS1 cloud run at 7–7.5 Hz of sim time. With gzclient and RViz open on the same GPU, they drop to about 2.5 Hz, and the real-time factor is 0.96.
+- The world references a `libWorldBoundsMonitorPlugin.so` that its workspace doesn't provide, so it fails to load. The world's wheel-track plugin is configured for another rover's wheel links and logs errors, and PROMISE leaves no tracks. Neither affects the drive.
+- The world uses ODE's direct (`world`) solver at 2 ms, which logs 50–120 "LCP internal error" messages per run.
+
 ## Blender and GLB
 
 Open `blender/promise_wheel_animation.blend` in **Blender 4.5 or newer** and press Space. Frames 1–240 are an eight-second loop at 30 fps. Each wheel turns about its own axle; the rover stays in place for this animation demonstration. The key at frame 241 closes one full revolution. The wheel animation is not a simulated vehicle trajectory.
@@ -172,13 +307,15 @@ PhysX's documented mimic equation is `q_target + gearing*q_reference + offset = 
 
 ## What was verified
 
-The generated files were verified with Blender 4.5.3, MuJoCo **4.0.0**, yourdfpy, xacro, OpenUSD 26.11 and Gazebo Harmonic 8.15 with ROS 2 Jazzy. See `validation.json`, `references/sensor_validation.json` and `references/blender_validation.json` for the recorded results.
+The generated files were verified with Blender 4.5.3, MuJoCo **4.0.0**, yourdfpy, xacro, OpenUSD 26.11, Gazebo Harmonic 8.15 and Gazebo Classic 11.15.1 with ROS 2 Jazzy. See `validation.json`, `references/sensor_validation.json` and `references/blender_validation.json` for the recorded results.
 
 | Check | Result |
 |---|---|
 | URDF and all referenced Collada meshes | Parsed successfully; 29 links, 16 movable joints; nominal transforms match the common specification |
 | Gazebo xacro | Expanded; four camera sensors, one GPU lidar and 16 ros2_control joint declarations |
 | Gazebo / ROS 2 runtime | Headless launch: all 176 visual meshes load; four controllers active; 0.10 m/s `cmd_vel` for 15 s drives 1.50 m straight with all wheels turning; rocker differential held at 0.0 rad; mast reaches commanded yaw/pitch; filtered OS1 cloud and camera images published; no errors in the launch log |
+| Apollo16-Origin-2048 runtime | Gazebo Classic 11.15.1 with `apollo16_worlds`: four controllers active; 0.10 m/s `cmd_vel` for 30 s drives 2.6–2.8 m uphill; rocker differential error below 1e-5 rad; cameras and OS1 at about 7 Hz of sim time headless; real-time factor 0.99 |
+| Gazebo Classic 11 / ROS 2 runtime | Headless gzserver 11.15.1: four controllers active; 0.10 m/s `cmd_vel` for 15 s drives 1.44–1.47 m straight; a 350 N front-left wheel lift swings the rockers ±0.15 rad with at most 0.0009 rad differential error; mast reaches commanded yaw/pitch; four 1280 × 720 camera streams with calibrated `camera_info`; filtered OS1 cloud published; real-time factor 0.98–1.0; no errors in the launch log |
 | MuJoCo stationary / forward / turning tests | Passed, finite state, zero numerical warnings, all six wheels touching ground at each test end |
 | MuJoCo forward run | 12 s simulated; approximately 0.862 m traveled after settling / acceleration |
 | Rocker differential | Maximum residual 0.00059 rad in these flat-ground tests |
