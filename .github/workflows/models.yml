@@ -44,6 +44,10 @@ jobs:
           persist-credentials: false
           lfs: true
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Install Mesa for offscreen EGL rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri libgl1
       - name: Validate current exports and compare sensor transforms
         run: |
           uv venv .build-sim --python 3.12
