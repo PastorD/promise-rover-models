@@ -1,0 +1,5 @@
+markdown-it-py==4.3.0
+numpy==2.5.5
+pycollada==0.9.3
+trimesh==5.2.5
+xacro==2.2.0

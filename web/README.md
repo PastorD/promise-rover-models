@@ -1,0 +1,22 @@
+# Building the rover explorer
+
+Use Ubuntu with Git LFS, Node 24, npm, uv and Chrome. From the repository root run
+
+```bash
+git lfs pull --include="glb/promise.glb"
+npm ci --prefix web --ignore-scripts
+uv run --python 3.12 --with-requirements web/requirements.txt web/build.py
+node web/test_drive.mjs
+uv run --python 3.12 --with playwright==1.62.0 web/test_site.py
+python3 -m http.server --bind 127.0.0.1 --directory .build-pages 8000
+```
+
+Open [localhost:8000](http://localhost:8000/). Set `CHROME` to a Chromium executable for the browser test if Chrome is not on PATH. Serve the output over HTTP because the viewer loads modules, WebAssembly and assets on demand. To use a downloaded Actions preview, unpack it and serve the directory containing `index.html` the same way. No ROS installation or CDN is required at runtime.
+
+Rebuild after editing the xacro, an included URDF, geometry, MJCF, drive adapter or README. The URDF link tree drives the explorer. The WebAssembly simulator still takes its dynamics from the MJCF, so keep the joint names and axes in sync. Joint presets use the steering centers in `scripts/kinematics.py`. The displayed geometry uses Z-up metre-scale Collada triangles with normals and diffuse colors. The web copy uses meshopt compression with 16-bit positions. It does not change any source assets.
+
+The GitHub Pages source is **GitHub Actions**. Only the deploy job needs Pages and identity-token write access. All browser assets are served under the project path. GitHub Pages publishes one site per repository. If a separate publishing workflow is added later, combine its output into a subdirectory of this build before deploying.
+
+## Attribution
+
+See [NOTICE.md](../NOTICE.md) for NASA/JPL-Caltech and Ouster terms and [LICENSE](../LICENSE) for project code. The build bundles Three.js and meshoptimizer under MIT, the MuJoCo JavaScript and WebAssembly bindings under Apache 2.0, and Space Grotesk and IBM Plex Mono under the SIL Open Font License. Copies of these licenses ship under `vendor/` on the site.

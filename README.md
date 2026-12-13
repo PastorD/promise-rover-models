@@ -8,9 +8,39 @@ All visible rover geometry is NASA's public PROMISE model (`promise-rover-draco-
 
 **Revision 0.4:** rebuilt from NASA's public PROMISE model; previous revisions used Curiosity's body and suspension with Perseverance wheels. Four turret cameras and a CAD-derived Ouster OS1 Rev 8 lidar are included in every format. The OS1 is recessed inside the white mast enclosure, tilted down 22.5°, with a 150 × 92 mm front opening and an internal cradle. See [SENSORS.md](SENSORS.md) for the VisionSIM workflow, lidar activation, calibration assumptions and validation.
 
+## Browser and CI
+
+[Explore the xacro](https://pastord.github.io/promise-rover-models/) · [Drive in MuJoCo](https://pastord.github.io/promise-rover-models/?view=mujoco) · [Play the GLB](https://pastord.github.io/promise-rover-models/?view=clip) · [Rendered README](https://pastord.github.io/promise-rover-models/readme.html)
+
+Drag to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. Choose **Joints** to drag a slider or enter an angle in degrees. The rockers follow the URDF mimic constraint. **Frames** shows all axes or any subset, including the optical and lidar frames. X is red, Y green, Z blue.
+
+**Default** restores the zero pose. Left and right 30° and 45° specify the inside front wheel. The other wheels follow the same turn center using [the drive adapter](scripts/kinematics.py). **In place** points the corners tangent to a turn about the base origin. In MuJoCo, change the speed sign to reverse direction. In-place speed is in rad/s.
+
+| Workflow | What runs in a static browser |
+|---|---|
+| Xacro / URDF | CI expands the Gazebo wrapper with its included URDF. The browser reads the resulting joint tree, limits, origins, axes, mimic rules and mesh references. Each build repacks the referenced Collada meshes. |
+| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The obstacle and sensor scripts below run locally. |
+| [GLB](https://threejs.org/docs/pages/GLTFLoader.html) | Play, pause and scrub the exported Blender clip. This is animation playback. |
+| [Gazebo](https://gazebosim.org/docs/latest/web_visualization/) | The web client needs a running simulator and WebSocket server. Use the Docker check below or the ROS launch instructions. |
+| [Newton](https://newton-physics.github.io/newton/latest/guide/installation.html) | The regolith run uses native Warp and CUDA. The rigid-ground fallback runs locally on CPU using MuJoCo C. |
+| [Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/installation/install_container.html) | Streaming needs a running Isaac Sim instance. Use the USD instructions below. |
+| [Blender / VisionSIM](https://visionsim.readthedocs.io/en/stable/installation.html) | The capture workflow uses local Blender and Python packages. See [SENSORS.md](SENSORS.md). |
+
+[Model checks](.github/workflows/models.yml) validate the URDF, xacro and mesh references, run the documented headless MuJoCo drive and ramp render, test camera and lidar output, check the GLB and USD exports, reopen the Blender scene and drive Newton on CPU. The Gazebo job builds the ROS package, checks both URDFs and the world, launches Harmonic, and checks controllers, wheel rotation, mast motion, the rocker constraint, all four image and calibration topics, and filtered lidar. CI does not run GPU regolith, Isaac Sim, VisionSIM captures or the full donor-asset rebuild.
+
+To repeat the Gazebo check from the repository root with Docker installed, run
+
+```bash
+mkdir -p .build-gazebo
+docker run --rm --shm-size=1g -v "$PWD:/repo:ro" -v "$PWD/.build-gazebo:/results" \
+  ros:jazzy-ros-base bash /repo/ci/gazebo.sh
+```
+
+[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests each preset in WebAssembly and the site in headless Chrome. Pull requests get a downloadable preview. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
+
 ## Files
 
-Keep the folder structure intact: URDF, MJCF and USD use the accompanying mesh files.
+Use Git LFS for the GLB, Blender and USD binaries (`git lfs install` and `git lfs pull` after cloning). Keep the folder structure intact: URDF, MJCF and USD use the accompanying mesh files.
 
 | Requested format | Entry point | What is included |
 |---|---|---|
@@ -101,7 +131,8 @@ The ROS package targets your Ubuntu 24.04 / Jazzy setup. Gazebo Harmonic is the 
 
 ```bash
 sudo apt install ros-jazzy-ros-gz ros-jazzy-gz-ros2-control \
-  ros-jazzy-ros2-controllers ros-jazzy-xacro
+  ros-jazzy-ros2-controllers ros-jazzy-xacro ros-jazzy-robot-state-publisher \
+  ros-jazzy-rviz2 ros-jazzy-ros2controlcli python3-colcon-common-extensions python3-numpy
 ```
 
 Copy `ros2/promise_description` into a colcon workspace's `src` directory, then:
