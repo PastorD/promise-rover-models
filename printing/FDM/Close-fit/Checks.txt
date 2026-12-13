@@ -1,0 +1,80 @@
+Tests/00-Mast-fit.3mf 2 units, 0 warnings, extents [56.4  22.4  24.84] mm
+Tests/00-Hub-fit.3mf 3 units, 0 warnings, extents [91.52 19.04 13.7 ] mm
+Tests/00-Swivel-fit.3mf 4 units, 0 warnings, extents [114.    39.53  34.65] mm
+0.20mm nominal radial clearance
+0.20mm/06-Mast.3mf 1 units, 0 warnings, extents [22.4 22.4 68.6] mm
+0.20mm/A-Chassis.3mf 11 units, 0 warnings, extents [239.56 198.9   68.6 ] mm
+0.20mm/B-Running-gear.3mf 8 units, 0 warnings, extents [204.2  242.46  36.6 ] mm
+0.20mm/B-Steering.3mf 16 units, 0 warnings, extents [239.74 241.46  36.6 ] mm
+0.20mm/Retrofit.3mf 10 units, 0 warnings, extents [208.2  201.35  36.6 ] mm
+0.20mm/Wheels-only.3mf 6 units, 0 warnings, extents [157.74  99.74  27.6 ] mm
+Matching mast bearing and sample through Z=15.9 mm.
+Mast-test/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Mast-test/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Mast-test minimum over 73 relative angles 0.1944 mm
+Hub-test/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Hub-test/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Hub-test minimum over 73 relative angles 0.1944 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel minimum over 73 relative angles 0.1944 mm
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast minimum over 73 relative angles 0.1944 mm
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+09-Drill-rail minimum over 73 relative angles 0.1944 mm
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+10-Auger minimum over 73 relative angles 0.1969 mm
+11-Swivel/0 90 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 148 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel minimum over 73 relative angles 0.1938 mm
+0 positive volume collisions
+bbox [-137.6  -113.15    0.  ] [130.4  113.15 169.2 ]
+Mast clears the original deck over 72 angles.
+6 complete poses with no positive-volume collisions.
+Full corner sweep against fixed neighbors and other corners. Minimum cylinder margin 1.9 mm.
+pivot as printed minimum over 72 angles 0.1939 mm
+pivot seated minimum over 72 angles 0.0382 mm
+wheel bearing minimum over 72 angles 0.1945 mm
+Tire to carrier minimum over 72 roll angles 1.063 mm.
+0.30mm nominal radial clearance
+0.30mm/06-Mast.3mf 1 units, 0 warnings, extents [22.4 22.4 68.6] mm
+0.30mm/A-Chassis.3mf 11 units, 0 warnings, extents [239.56 198.9   68.6 ] mm
+0.30mm/B-Running-gear.3mf 8 units, 0 warnings, extents [204.2  242.46  36.6 ] mm
+0.30mm/B-Steering.3mf 16 units, 0 warnings, extents [239.74 241.46  36.6 ] mm
+0.30mm/Retrofit.3mf 10 units, 0 warnings, extents [208.2  201.35  36.6 ] mm
+0.30mm/Wheels-only.3mf 6 units, 0 warnings, extents [157.74  99.74  27.6 ] mm
+Matching mast bearing and sample through Z=15.9 mm.
+Mast-test/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Mast-test/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Mast-test minimum over 73 relative angles 0.2943 mm
+Hub-test/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Hub-test/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Hub-test minimum over 73 relative angles 0.2943 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel minimum over 73 relative angles 0.2943 mm
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast minimum over 73 relative angles 0.2943 mm
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+09-Drill-rail minimum over 73 relative angles 0.2943 mm
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+10-Auger minimum over 73 relative angles 0.2968 mm
+11-Swivel/0 90 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 149 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel minimum over 73 relative angles 0.2937 mm
+0 positive volume collisions
+bbox [-137.6  -113.15    0.  ] [130.4  113.15 169.2 ]
+Mast clears the original deck over 72 angles.
+6 complete poses with no positive-volume collisions.
+Full corner sweep against fixed neighbors and other corners. Minimum cylinder margin 1.9 mm.
+pivot as printed minimum over 72 angles 0.2938 mm
+pivot seated minimum over 72 angles 0.0594 mm
+wheel bearing minimum over 72 angles 0.2944 mm
+Tire to carrier minimum over 72 roll angles 1.15 mm.
+All 15 plates and 10 STLs passed mesh and placement checks. Physical testing is still required.

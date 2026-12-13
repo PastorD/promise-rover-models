@@ -67,6 +67,10 @@ def check_plate(path):
         model = ET.fromstring(plate.read("3D/3dmodel.model"))
     count = len(model.findall("{*}build/{*}item"))
     expected = {
+        "00-Mast-fit": 2,
+        "00-Hub-fit": 3,
+        "00-Swivel-fit": 4,
+        "06-Mast": 1,
         "00-Check-fit": 3,
         "A-Chassis": 11,
         "B-Running-gear": 8,
@@ -204,6 +208,62 @@ def steering_downloads():
         print(f"{archive} ready")
 
 
+def close_fit_downloads():
+    """Publish the mast samples and replacements individually and bundle both builds."""
+    fdm = ROOT / "FDM"
+    src = fdm / "Close-fit"
+    out = SITE / "FDM/Close-fit"
+    (out / "Tests").mkdir(parents=True, exist_ok=True)
+    files = [src / name for name in ("README.md", "test.jpg", "Checks.txt")]
+    shutil.copyfile(src / "test.jpg", out / "test.jpg")
+    for name in ("00-Mast-fit", "00-Hub-fit", "00-Swivel-fit"):
+        files.append(src / "Tests" / f"{name}.3mf")
+    for gap in ("0.20mm", "0.30mm"):
+        files.extend(
+            src / gap / f"{p}.3mf"
+            for p in (
+                "06-Mast",
+                "A-Chassis",
+                "B-Running-gear",
+                "B-Steering",
+                "Retrofit",
+                "Wheels-only",
+            )
+        )
+        files.extend(
+            src / gap / f"{p}.stl"
+            for p in ("05-Wheel", "06-Mast", "09-Drill-rail", "10-Auger", "11-Swivel")
+        )
+    target = SITE / "PROMISE-FDM-020-030.zip"
+    with ZipFile(target, "w", ZIP_DEFLATED) as kit:
+        for f in files:
+            rel = f.relative_to(src)
+            if f.suffix == ".3mf":
+                check_plate(f)
+                (out / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(f, out / rel)
+            kit.write(f, rel)
+        for name in (
+            "01-Chassis",
+            "02-Power-pod",
+            "03-Frame-L",
+            "03-Frame-R",
+            "04-Frame-key",
+            "07-Camera",
+            "08-Drill-seat",
+        ):
+            kit.write(fdm / "STL" / f"{name}.stl", f"STL-common/{name}.stl")
+        for name in ("03-Steering-L", "03-Steering-R", "12-Carrier"):
+            kit.write(fdm / "Steering/STL" / f"{name}.stl", f"STL-common/{name}.stl")
+        kit.write(SITE / "FDM/Steering/index.html", "Assembly-Steering.html")
+        for name in ("NOTICE.md", "LICENSE"):
+            kit.write(ROOT.parent / name, name)
+    with ZipFile(target) as kit:
+        if kit.testzip() or len(kit.namelist()) != len(set(kit.namelist())):
+            raise ValueError(f"Invalid archive: {target}")
+    print(f"{target.name} ready")
+
+
 def build():
     # Keep the site separate from the simulation tree, local caches and source files.
     SITE.mkdir(exist_ok=True)
@@ -247,6 +307,7 @@ def build():
             kit.write(path, path.name)
 
     steering_downloads()
+    close_fit_downloads()
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     source = Links()
     source.feed(html)
@@ -265,6 +326,10 @@ def build():
             '<a download href="PROMISE-Steering-Retrofit.zip">Retrofit only · ZIP</a>',
         )
         .replace(
+            "<!-- close-fit-download -->",
+            '<a download href="PROMISE-FDM-020-030.zip">Both fits · Full builds and STLs</a>',
+        )
+        .replace(
             "<!-- kit -->",
             '<a class="action" href="PROMISE-FDM.zip" download>Download FDM kit · ZIP</a>',
         )
@@ -276,6 +341,7 @@ def build():
     links.feed(html)
     links.check(SITE)
     if not {
+        "PROMISE-FDM-020-030.zip",
         "PROMISE-FDM.zip",
         "PROMISE-Steering-Kit.zip",
         "PROMISE-Steering-Retrofit.zip",

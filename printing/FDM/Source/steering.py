@@ -126,6 +126,13 @@ def swivel():
         box(x, 14.5, 12.27, 1.45, 4.6, 1.26)
         for x in ((-1.65, 1.65) if moving.EXTRA_GAP else (0,))
     ]
+    # Shorter clearances use numeric labels to distinguish them from the bars.
+    if moving.EXTRA_GAP < 0:
+        from close_fit_mark import mark
+
+        ticks = [
+            mark(round(10 * (0.40 + moving.EXTRA_GAP))).translate((0, 14.45, 11.9))
+        ]
     housing = union(ring, tongue, neck, *ticks) - bore
     shoulder = CAP - ARM_TOP + axial_offset()
     d = 6.8 / sqrt(2)

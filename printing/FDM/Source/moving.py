@@ -18,7 +18,7 @@ def keypost(z0, z1, af=7.0):
 EXTRA_GAP = 0.0
 
 
-def captive(r=5.65, h=12.4, d=1.42, gap=0.40, hexkey=True):
+def captive(r=5.65, h=12.4, d=1.42, gap=0.40, hexkey=True, *, wheel_hub=False):
     # Running clearance on the cylindrical lands. Allow extra wall-normal clearance on the slopes.
     gap += EXTRA_GAP
     b = h / 2
@@ -43,12 +43,15 @@ def captive(r=5.65, h=12.4, d=1.42, gap=0.40, hexkey=True):
     )
     R = r + gap
     e = gap * 0.5
+    # On close-fit wheels, keep the tire at least 1 mm clear of the
+    # existing axle shoulder. Only the entry bevel changes, below the land.
+    flare, lead = (0.51, 0.54) if wheel_hub and gap < 0.35 else (0.37, 0.40)
     bore = zpoly(
         [
             (0, -1),
-            (R + 0.37, -1),
-            (R + 0.37, 0),
-            (R, 0.4),
+            (R + flare, -1),
+            (R + flare, 0),
+            (R, lead),
             (R, z1 - e),
             (R + d, z2 - e),
             (R + d, z3 + e),
@@ -70,7 +73,7 @@ def captive(r=5.65, h=12.4, d=1.42, gap=0.40, hexkey=True):
 
 
 def wheel():
-    pin, bore = captive()
+    pin, bore = captive(wheel_hub=True)
     h = 27.6
     shell = annulus(
         [
@@ -118,7 +121,7 @@ def wheel():
 
 
 def coupon():
-    pin, bore = captive()
+    pin, bore = captive(wheel_hub=True)
     tab = union(cyl(0, 0, 0, 12.4, 9.52, 80), box(11, 0, 2, 8, 7, 4)) - bore
     return [pin, tab]
 

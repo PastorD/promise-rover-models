@@ -13,6 +13,8 @@
 
 Select your own machine and material profile. These are geometry files in millimeters. Keep them at 100% and check the final layer preview. The print models have passed digital checks and still need physical test prints. The simulation models elsewhere in the repository use different geometry.
 
+For a loose camera mast on either FDM version, print the [0.20 and 0.30 mm test](FDM/Close-fit/Tests/00-Mast-fit.3mf). The [replacement masts and full builds](FDM/Close-fit/) use the same chassis and camera. The site build also creates `PROMISE-FDM-020-030.zip`.
+
 ## Before publication or offline
 
 The hosted links above point to the version published from `main`. For a branch preview, open the latest successful [Printing guide run](https://github.com/PastorD/promise-rover-models/actions/workflows/printing-pages.yml) for that branch. Download the **PROMISE-printing** artifact, extract the whole ZIP and open **index.html**. The models and interactive viewer work offline. A static image appears if WebGL 2 is unavailable.

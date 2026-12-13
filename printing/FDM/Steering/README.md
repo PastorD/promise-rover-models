@@ -4,6 +4,8 @@ Open **PROMISE-Steering.html** in the downloaded kit for the interactive model, 
 
 In a checkout, open `printing/FDM/Steering/index.html` for the same guide. The original A plates are under `printing/FDM/Plates/` and `printing/FDM/Loose-fit/`. To build the ZIP files from the repository root, run `python3 printing/build.py`. Both ZIPs appear under `.build-printing/`.
 
+The [0.20 and 0.30 mm mast options](https://pastord.github.io/promise-rover-models/#mast-fit) also work with this kit. You can keep the original wheels, steering and drill.
+
 ## Start with the tests
 
 - **Test/00-Steering-fit.3mf** has two real captive pivots, a carrier and a rectangular socket gauge. Try the tongue in the gauge. Slip the carrier’s diamond socket onto each downward peg and rotate it while holding the housing. One raised bar identifies Standard (0.40 mm radial gap). Two bars identify Loose-fit (0.50 mm). Start with Standard if it turns smoothly.

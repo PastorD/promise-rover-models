@@ -6,6 +6,8 @@ The assembled rover measures 268 × 226.3 × 169.2 mm with the drill down on the
 
 [Interactive assembly guide](https://pastord.github.io/promise-rover-models/#view) · [Fit test](Plates/00-Check-fit.3mf) · [Individual parts](STL/)
 
+For less play at the camera mast, [test the 0.20 and 0.30 mm gaps](https://pastord.github.io/promise-rover-models/#mast-fit). You can replace just part 06.
+
 ## Print the fit test first
 
 Import the 3MF files as geometry in your own slicer profile. The target bed is 256 × 256 mm on an Elegoo Centauri Carbon. Use millimeters and keep the saved orientations at 100%. Do not split the nested bearing shells into separate objects.
