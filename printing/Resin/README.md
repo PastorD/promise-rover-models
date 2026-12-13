@@ -2,7 +2,7 @@
 
 [Resin guide and STL downloads](https://pastord.github.io/promise-rover-models/#resin) · [Repaired 1:30 GLB in meters](PROMISE-1-30-repaired.glb.zip) · [Mesh checks](Checks/meshes.txt) · [Layer checks](Checks/layers.txt)
 
-The model is a single rigid piece. Thin wires and loose fragments were removed or integrated. Reinforced wheel spokes, hubs and the camera housing replace fragile details. Gaps around the suspension and between spokes are intentional.
+The model is a single rigid piece. Thin wires and detached fragments were removed or integrated. Reinforced wheel spokes, hubs and the camera housing replace fragile details. Gaps around the suspension and between spokes are intentional.
 
 ## Choose one file
 

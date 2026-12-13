@@ -1,45 +1,69 @@
-# PROMISE FDM kit
+# Print the PROMISE rover · 1:12 FDM
 
-For swiveling front and rear wheels, see the [four-wheel steering version](https://pastord.github.io/promise-rover-models/#steering). It uses the same A-Chassis plate and wheels. This guide covers the straight-wheel version.
+**[Print the fit plate first](00-Fit-tests.3mf)** · [Common parts](Common/) · [Illustrated guide](https://pastord.github.io/promise-rover-models/#fdm) · [Download a preview](https://github.com/PastorD/promise-rover-models/actions/workflows/printing-pages.yml)
 
-The assembled rover measures 268 × 226.3 × 169.2 mm with the drill down on the deck. This nominal 1:12 model uses 19 printed units. Six wheels, the camera mast, the drill hinge and the auger have captive joints. The side frames stay fixed and the wheels roll straight. The hinge has no position lock or linear feed.
+In the downloaded kit, open **Guide.html** for the interactive assembly and color list.
 
-[Interactive assembly guide](https://pastord.github.io/promise-rover-models/#view) · [Fit test](Plates/00-Check-fit.3mf) · [Individual parts](STL/)
+Choose straight wheels (19 printed units) or four-wheel steering (27 units). All six wheels roll. The mast swivels, the drill folds and the auger spins. The side frames are rigid. In the straight-ahead pose with the drill stowed, both builds measure 268 × 204.4 × 169.2 mm.
 
-For less play at the camera mast, [test the 0.20 and 0.30 mm gaps](https://pastord.github.io/promise-rover-models/#mast-fit). You can replace just part 06.
+## Choose the clearances
 
-## Print the fit test first
+Use a 256 × 256 mm bed, millimeters and 100% scale. Keep the saved orientations and the two nested shells of each moving part together. The 3MF files contain geometry and placement. Select your own machine and material settings. Start with a 0.4 mm nozzle, 0.20 mm first layer, 0.16 mm layers, four walls, five top and bottom layers and 15–18% infill. Disable supports, rafts, internal brims and gap-closing mesh repairs. Preview the empty rings around the spindles.
 
-Import the 3MF files as geometry in your own slicer profile. The target bed is 256 × 256 mm on an Elegoo Centauri Carbon. Use millimeters and keep the saved orientations at 100%. Do not split the nested bearing shells into separate objects.
+The five columns run left to right in order of **radial gap per side**. Use the same filament, cooling and seam settings you intend to use on the rover. A 0.30 mm gap is a good first try. The 0.10 mm samples may fuse. Let all samples cool, then test by hand without forcing a stuck joint.
 
-1. Print [00-Check-fit.3mf](Plates/00-Check-fit.3mf) in the production filament. The plate includes two bearings and one key.
-2. Let the parts cool. Insert the key into each hub, hold it still and turn the outside ring.
-3. Choose **one row** below. A and B together make one rover. If both rings stick, check first-layer spread and extrusion flow, then repeat the test. Both versions use the same hex fit.
+| From the front edge of the plate | What to do | Part to select |
+| --- | --- | --- |
+| 1 · Mast | Hold the wide foot and turn the numbered grip. Check wobble. | 06 |
+| 2 · Hex hub | Insert the hex key and turn the tab through a full revolution. | 05 and 09 |
+| 3 · Swivel | Seat the rectangular tongue in its gauge. Fit the carrier over the diamond peg. Turn the carrier while applying light upward pressure. | 11 for steering |
+| 4 · Auger | Hold the tab and gently turn the shaft. | 10 |
+| 5 · Fixed joints | Try the square key through the round frame gauge and into the blind block. The hex key, carrier and rectangular socket serve the rows above. | Shared parts |
+| Back edge · Axle gauge | Save this bar to align the three axles on each side. Its arrow points forward. | Both frame styles |
 
-| Result | Gap | Plate A · 11 units | Plate B · 8 units |
+Select the smallest gap that turns smoothly for each joint. For wheels, favor free rolling. For the mast, check lateral play. A tight spot once per turn can come from a seam or an out-of-round surface. Inspect the seam in the slicer preview and check for a raised ridge before changing clearances.
+
+[0.10 mm](0.10mm/) · [0.20 mm](0.20mm/) · [0.30 mm](0.30mm/) · [0.40 mm](0.40mm/) · [0.50 mm](0.50mm/)
+
+## Print by color
+
+Use one row per print. Choose **one** of the two frame plates. Each 3MF already has the right quantities. Individual STLs let you split colors or use different gaps for the mast and drill. Do not also print duplicate STLs.
+
+| Color and finish | Folder | File | Pieces |
 | --- | --- | --- | --- |
-| Flat tab turns freely | 0.40 mm | [Chassis](Plates/A-Chassis.3mf) | [Running gear](Plates/B-Running-gear.3mf) |
-| Only raised tab turns freely | 0.50 mm | [Chassis](Loose-fit/A-Chassis.3mf) | [Running gear](Loose-fit/B-Running-gear.3mf) |
+| White | Common | White.3mf | 01 chassis, 07 camera |
+| Orange | Common | Orange.3mf | Four 04 keys, 08 drill seat |
+| Silver gray · steering | Common | Gray-steering.3mf | 02 power pod, left and right 03 steering frames, four 12 carriers |
+| Silver gray · straight | Common | Gray-straight.3mf | 02 power pod, left and right 03 straight frames |
+| **Matte black** | Selected gap | 05-Matte-black.3mf | Six 05 wheels, including hub inserts |
+| Silver gray | Selected gap | 06-09-Gray.3mf | 06 mast and 09 rail |
+| Orange | Selected gap | 10-Auger.stl | One 10 auger |
+| Silver gray · steering only | Selected gap | 11-Gray.3mf | Four 11 swivels |
 
-Start with PLA, a 0.4 mm nozzle, 0.16 mm layers, a 0.20 mm first layer, 3–4 walls, five solid layers top and bottom, and 12–18% infill. Use four walls around the posts and drill bracket. Disable supports, rafts, inner brims and gap-closing repairs. Check the socket bridges and gaps around each moving part in the slice preview. If the first layer spreads, try 0.15 mm of elephant-foot compensation and repeat the test.
+The colors are filament suggestions. Use a matte black spool for the wheels. Keep the hub and tire together in the same print. Avoid paint or adhesive on rotating faces.
 
-For a different color or a replacement part, print the numbered STL. The loose set replaces **05, 06, 09 and 10** only. Use the other parts from `STL/`. The separate 00 test pieces stay off the rover. The assembled GLB is a visual reference.
+## Assemble on a flat surface
 
-| Plate | Parts |
-| --- | --- |
-| A | 01 chassis, 02 power pod, four 04 frame keys, 06 mast, 07 camera, 08 drill seat, 09 drill rail, 10 auger |
-| B | 03 left frame, 03 right frame, six 05 wheels |
+1. Dry-fit all joints. The two square light arrays mark the front. Left and right are as seen from behind. Seat the 02 pod at the rear with its ribs sloping up toward the back. Bond its two tabs.
+2. Point the higher key hole of each 03 frame toward the front. Axles face out. For steering, push each 11 tongue in until the shoulder touches the frame and the flat top bears against the roof of the socket. The circular cap faces up. Slide a 12 carrier onto each downward diamond peg. Seat the broad face of the carrier against the circular bearing surface. The post points out and the long leg is inboard. Straight frames already have three axles.
+3. Before mounting wheels, slide the arrow bar over the three bare posts with its arrow toward the front. Flip it over for the opposite side. All shoulders should meet the same flat face of the bar without forcing it. Check the fit, then remove the bar. If the middle post sits low, check for a tilted tongue or a carrier that rocks on a burr.
+4. Bond the rectangular tongues and fixed diamond flats sparingly. Hold the alignment while curing. Keep glue off the sliding circular land, the bearing gap and the gauge. Mount the frames with two 04 keys per side, pressing the heads flat. Keep the chassis level.
+5. Slide each 05 wheel onto its post from the bed side, deep rim outward. Press on the hex insert until it meets the shoulder. Use a tiny dot of compatible gel adhesive on a hex flat only. Verify all six wheels touch a flat surface and turn freely.
+6. Bond the 07 camera to the 06 square peg with the lenses forward. Bond only the stationary outer edge of the foot into the deck. Keep the spindle clear.
+7. Slide the 09 rail onto 08. The seat post points away from the mast. Seat the rectangular foot in the front deck slot and rest the arm on the rear stops. Check the swing, then bond only the fixed insert and the seat base. Attach the stationary ring of 10 over the round relief on the front of the rail. Let adhesive cure, then check both motions.
 
-## Assembly
+## Joint dimensions
 
-Free each joint and dry-fit all parts before bonding. Use a small amount of gel adhesive compatible with the filament on fixed faces only. Keep the circular bearing gaps clean. No metal axles or screws are needed.
+The gap folders change rotating clearances. All fixed sockets and pegs use the same dimensions across folders. Press shoulders fully home. Avoid using a thick glue layer to set axle height.
 
-1. **Orient the chassis.** The low square lights mark the front. Left and right are as seen from behind, looking forward.
-2. **Fit the power pod.** Slide its square tenons into the rear sockets. Face the circular recess backward and slope the ribs up toward the rear. Bond the tenons.
-3. **Attach the frames.** Face the smooth sides inward. Point the three hex posts out, with the higher key hole toward the nose. Insert two keys per frame from the outside into the chassis. Seat the heads flush and keep the chassis level as the glue cures.
-4. **Mount the wheels.** Point the deep open rims outward. Press the central inserts onto the posts from the flat bed side until they meet the raised shoulders. A small dot of gel on one hex flat holds each insert. Verify each wheel clears its frame.
-5. **Install the mast.** Glue the camera to its square peg with the lenses facing forward. Fit the foot in the circular recess. Bond only its outer edge so the spindle can turn in the pocket.
-6. **Fit the drill rail.** Slide its central hex insert onto the drill seat post. Bond the insert to the post, keeping the outer ring free. The long arm points rearward over the stops and the post points away from the mast. Check the swing before bonding the seat to the deck.
-7. **Attach the auger.** Center the stationary outer ring over the relief on the front of the rail and bond that ring only. Let the adhesive cure. Check that the tip spins and the rail swings through about 90°.
+| Joint | Peg → socket, mm | Per face | Engagement |
+| --- | --- | --- | --- |
+| 04 key through 03 and into 01 | 6.16 → 6.44 / 6.46 | 0.14 / 0.15 | 11.20 through frame plus 9.70 into chassis. 0.30 left in blind recess. |
+| 11 tongue into 03 | 9.20 × 8.20 → 9.48 × 8.48 | 0.14 centered | 10.40 through. Seat against the roof. |
+| 11 diamond into 12 | 7.02 → 7.30 across flats | 0.14 | 8.20 through |
+| Wheel and drill hex | 7.10 → 7.40 across flats | 0.15 | 12.40 through |
+| 06 peg into 07 | 6.14 → 6.42 | 0.14 | 4.60 in a 4.87 blind socket |
 
-Geometry, clearances and sampled motion have been checked digitally. Physical fit depends on the printer and material. A test print is still needed.
+A small bevel at a tip can leave a visible line. The flat bearing faces set the height. CAD checks cover both frames and all five gaps. Real fit still depends on the machine, filament and assembly.
+
+Geometry derived from NASA/JPL-Caltech PROMISE visualization assets. No NASA endorsement is implied.

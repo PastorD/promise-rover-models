@@ -6,15 +6,15 @@ The main simulation geometry comes from NASA's public PROMISE model (`promise-ro
 
 ![PROMISE reconstruction](previews/promise_rover.png)
 
-**Revision 0.4:** rebuilt from NASA's public PROMISE model; previous revisions used Curiosity's body and suspension with Perseverance wheels. Four turret cameras and a CAD-derived Ouster OS1 Rev 8 lidar are included in every simulation format. The OS1 is recessed inside the white mast enclosure, tilted down 22.5°, with a 150 × 92 mm front opening and an internal cradle. See [SENSORS.md](SENSORS.md) for the VisionSIM workflow, lidar activation, calibration assumptions and validation.
+Four turret cameras and a CAD-derived Ouster OS1 Rev 8 lidar are included in every simulation format. The OS1 is recessed inside the white mast enclosure, tilted down 22.5°, with a 150 × 92 mm front opening and an internal cradle. See [SENSORS.md](SENSORS.md) for the VisionSIM workflow, lidar activation, calibration assumptions and validation.
 
 ## 3D printing
 
-**[Open the illustrated print guide](https://pastord.github.io/promise-rover-models/)** · [Print files and offline instructions](printing/README.md) · [Interactive assembly](https://pastord.github.io/promise-rover-models/#view)
+**[Print the fit plate](printing/FDM/00-Fit-tests.3mf)** · [Color and assembly guide](printing/FDM/README.md) · [3D viewer and offline downloads](printing/README.md)
 
-The [1:30 resin model](printing/Resin/) prints in one piece on a Phrozen Sonic Mini 8K. The [1:12 FDM kit](printing/FDM/) has six rolling wheels, a rotating mast and a folding drill with a spinning auger. Print the [fit test](printing/FDM/Plates/00-Check-fit.3mf) before choosing plates for the Centauri Carbon. A [flat tree ornament](printing/Ornament/) is also available. These models have been checked digitally and await physical test prints.
+The [1:12 FDM rover](printing/FDM/) has six rolling wheels, a rotating mast and a folding drill with a spinning auger. Choose straight or steerable corner wheels. Print the numbered samples to select a running clearance from 0.10 to 0.50 mm per side. Use the [common parts](printing/FDM/Common/) and the matching clearance folder for each joint. The alignment bar checks all three axles before you mount the matte black wheels.
 
-The [four-wheel steering option](printing/FDM/Steering/) keeps the 1:12 chassis and six rolling wheels. Its four corner wheels swivel independently. Try the [steering fit test](printing/FDM/Steering/00-Steering-fit.3mf) before printing the replacement running gear.
+The [1:30 resin model](printing/Resin/) prints in one piece on a Phrozen Sonic Mini 8K. A [flat tree ornament](printing/Ornament/) is also available.
 
 ## Files
 
@@ -161,7 +161,7 @@ The bare `promise.urdf` is useful for RViz, URDF importers or other simulators. 
 
 Open `blender/promise_wheel_animation.blend` in **Blender 4.5 or newer** and press Space. Frames 1–240 are an eight-second loop at 30 fps. Each wheel turns about its own axle; the rover stays in place for this animation demonstration. The key at frame 241 closes one full revolution. The wheel animation is not a simulated vehicle trajectory.
 
-The GLB contains the same wheel animation as a single clip. Its glTF coordinates follow the standard +Y-up convention; the exporter converts the common Z-up model. Blender, ROS, MJCF and USD remain Z-up.
+The GLB contains the same wheel animation as a single clip. Its glTF coordinates follow the +Y-up convention. The exporter converts the common Z-up model. Blender, ROS, MJCF and USD remain Z-up.
 
 ## Isaac Sim
 
@@ -220,7 +220,7 @@ uv pip install --python .build-sim/bin/python mujoco==4.0.0 usd-core==26.11 cadq
 
 The source archives are included in the complete package. `fetch_sources.py` verifies their pinned hashes and extracts them; it downloads missing files from NASA and Ouster. It stops if a publisher has replaced an asset with different bytes, so a changed source must be reviewed deliberately.
 
-Source geometry is transformed, segmented and assigned joint pivots explicitly; this is not a renamed static rover mesh. NASA's meshes are used at full resolution; only the OS1 CAD is reduced for simulation. Simulation contacts use independent simple shapes. `build_geometry.py` reads only the PROMISE GLB and the Ouster CAD; `fetch_sources.py` still downloads the Curiosity and Perseverance files that earlier revisions used, so their pinned hashes stay checkable.
+Source geometry is transformed, segmented and assigned joint pivots explicitly; this is not a renamed static rover mesh. NASA's meshes are used at full resolution; only the OS1 CAD is reduced for simulation. Simulation contacts use independent simple shapes. `build_geometry.py` reads only the PROMISE GLB and the Ouster CAD. `fetch_sources.py` also downloads the Curiosity and Perseverance assets for checksum verification.
 
 ## NASA references and provenance
 
@@ -228,9 +228,9 @@ The dates below are the download/listing dates shown by NASA, not proof that eve
 
 1. [NASA announcement, November 7, 2026](https://www.nasa.gov/news-release/nasa-awards-moon-base-transportation-technology-science-projects/) — mission update, nuclear power and science payloads.
 2. [NASA PROMISE mission](https://www.nasa.gov/mission/promise/) — Curiosity testbed body/mobility heritage, instrument descriptions and Lunar Dashcam.
-3. [NASA PROMISE interactive model](https://www.nasa.gov/moonbase/promise-model/) — **the source of all rover geometry since revision 0.4.** The downloaded GLB is `source_assets/promise_nasa.glb`; it was unchanged when re-downloaded on November 16, 2026.
-4. [NASA Curiosity Rover (MSL)](https://science.nasa.gov/3d-resources/curiosity-rover-msl/) — Clean Blender ZIP, listing dated July 7, 2026; body, MMRTG/radiators and suspension source for revisions up to 0.3.
-5. [NASA Mars 2020 Perseverance Rover](https://science.nasa.gov/3d-resources/mars-2020-perseverance-rover/) — Blender ZIP listed October 16, 2026; GLB listed April 10, 2025. Wheel source for revisions up to 0.3.
+3. [NASA PROMISE interactive model](https://www.nasa.gov/moonbase/promise-model/) — **the source of all rover geometry for the simulation.** The downloaded GLB is `source_assets/promise_nasa.glb`; it was unchanged when re-downloaded on November 16, 2026.
+4. [NASA Curiosity Rover (MSL)](https://science.nasa.gov/3d-resources/curiosity-rover-msl/) — Clean Blender ZIP, listing dated July 7, 2026.
+5. [NASA Mars 2020 Perseverance Rover](https://science.nasa.gov/3d-resources/mars-2020-perseverance-rover/) — Blender ZIP listed October 16, 2026; GLB listed April 10, 2025.
 6. [NASA Perseverance wheel description](https://www.nasa.gov/solar-system/nasas-perseverance-mars-rover-gets-its-wheels-and-air-brakes/) — approximately 52.5/52.6 cm diameter, 48 curved grousers.
 7. [Supplied image, resolved to NASA's PROMISE rendering](https://www.nasa.gov/wp-content/uploads/2026/11/promise-7.jpg) — visual comparison, deployed drill pose.
 8. [Existing Space ROS Curiosity URDF/xacro](https://github.com/space-ros/simulation/tree/main/models/curiosity_path/urdf) — inspected as a kinematic reference, including `curiosity_mars_rover_properties.xacro` and `left_wheel_group.xacro`. Its old ROS transmission/plugin configuration was not copied into this package.

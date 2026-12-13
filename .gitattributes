@@ -11,5 +11,3 @@ printing/**/*.3mf binary
 printing/**/*.ply.xz binary
 printing/**/*.zip binary
 printing/assets/parts.js linguist-generated=true
-printing/assets/plate-*.svg linguist-generated=true
-printing/FDM/Steering/parts.js linguist-generated=true

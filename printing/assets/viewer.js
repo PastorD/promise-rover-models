@@ -4,6 +4,35 @@
   const $ = (s) => document.getElementById(s),
     canvas = $("orbit"),
     gl = canvas.getContext("webgl2", { antialias: true, alpha: true });
+  // Keep downloads usable without WebGL, including in the offline guide.
+  function printList() {
+    const style = $("frame").value;
+    $("viewFrame").value = style;
+    for (const row of document.querySelectorAll("[data-style]"))
+      row.hidden = row.dataset.style !== style;
+    for (const a of document.querySelectorAll(".printList a")) {
+      const dir = a.previousElementSibling;
+      if (dir.textContent !== "Common/") dir.textContent = $("gap").value + "mm/";
+      const path = dir.textContent + a.download;
+      a.href = window.plateFiles ? window.plateFiles[path] : "FDM/" + path;
+    }
+    $("fallback").querySelector("img").src = document.querySelector(
+      style === "steer" ? "#colors figure:first-child img" : "#colors figure:last-child img"
+    ).src;
+    if (!gl) return;
+    $("part").value = "";
+    for (const option of $("part").options)
+      if (["11", "12"].includes(option.value)) option.disabled = style === "straight";
+    for (const el of document.querySelectorAll(".angles, [data-pose]"))
+      el.hidden = style === "straight";
+  }
+  $("gap").onchange = printList;
+  $("frame").onchange = $("viewFrame").onchange = (event) => {
+    $("frame").value = event.target.value;
+    printList();
+    if (gl) draw();
+  };
+  printList();
   if (!gl) {
     $("fallback").hidden = false;
     $("canvasWrap").hidden = true;
@@ -149,7 +178,8 @@
     if (corners.length) span = Math.max(span, (270 + 132 * Math.sin(Math.abs(el)) + 155 * e) / zoom);
     gl.uniform2f(loc.size, (span * w) / h, span);
     vec("center", [-5, 0, 67 + 12 * e + (26 * a) / 90]);
-    for (let p of parts) {
+    for (const p of parts) {
+      if (p.frame !== "both" && p.frame !== $("frame").value) continue;
       let rot = [0, 0, 0];
       if (p.j === "mast") rot[2] = y * rad;
       if (p.j === "wheel") rot[1] = r * rad;
