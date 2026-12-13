@@ -14,6 +14,8 @@ The main simulation geometry comes from NASA's public PROMISE model (`promise-ro
 
 The [1:30 resin model](printing/Resin/) prints in one piece on a Phrozen Sonic Mini 8K. The [1:12 FDM kit](printing/FDM/) has six rolling wheels, a rotating mast and a folding drill with a spinning auger. Print the [fit test](printing/FDM/Plates/00-Check-fit.3mf) before choosing plates for the Centauri Carbon. A [flat tree ornament](printing/Ornament/) is also available. These models have been checked digitally and await physical test prints.
 
+The [four-wheel steering option](printing/FDM/Steering/) keeps the 1:12 chassis and six rolling wheels. Its four corner wheels swivel independently. Try the [steering fit test](printing/FDM/Steering/00-Steering-fit.3mf) before printing the replacement running gear.
+
 ## Files
 
 Keep the folder structure intact: URDF, MJCF and USD use the accompanying mesh files.

@@ -32,7 +32,7 @@
  vec3 rx(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
  void main(){
    vec3 p=pos*.01-pivot;
-   pt=ry(rz(rx(p,turn.x),turn.z),turn.y)+pivot+delta;
+   pt=rz(ry(rx(p,turn.x),turn.y),turn.z)+pivot+delta;
    vec3 q=pt-center;
    gl_Position=vec4(vec2(dot(q,right),dot(q,up))*2./size,-dot(q,camera)/630.,1.);
  }`,
@@ -83,6 +83,45 @@
     el = 0.47,
     zoom = 1;
   const rad = Math.PI / 180;
+  const corners = $("FL") ? ["FL", "FR", "RL", "RR"] : [];
+  function preset(mode) {
+    // Yaw is positive to the rover's left. All four tangents share a
+    // center of rotation on the fixed middle axle (x = -7.4 mm).
+    const center = { left: 164, right: -164, pivot: 0 }[mode];
+    for (const id of corners) {
+      const x = id[0] === "F" ? 91.2 : -97;
+      const y = id[1] === "L" ? 88.4 : -88.4;
+      $(id).value = mode === "straight" ? 0 : Math.round(Math.atan((x + 7.4) / (center - y)) / rad);
+    }
+    for (const el of document.querySelectorAll("[data-pose]"))
+      el.setAttribute("aria-pressed", String(el.dataset.pose === mode));
+  }
+  for (const btn of document.querySelectorAll("[data-pose]"))
+    btn.onclick = () => {
+      preset(btn.dataset.pose);
+      $("explode").value = 0;
+      draw();
+    };
+  for (const id of corners)
+    $(id).addEventListener("input", () => {
+      for (const el of document.querySelectorAll("[data-pose]"))
+        el.setAttribute("aria-pressed", "false");
+    });
+  if (corners.length) {
+    preset("pivot");
+    $("above").onclick = () => {
+      az = -Math.PI / 2;
+      el = 1.569;
+      zoom = 1;
+      draw();
+    };
+    $("angle").onclick = () => {
+      az = -1.02;
+      el = 0.47;
+      zoom = 1;
+      draw();
+    };
+  }
   function draw() {
     let scale = Math.min(devicePixelRatio, 2);
     let w = Math.round(canvas.clientWidth * scale),
@@ -106,7 +145,8 @@
       r = +$("spin").value,
       y = +$("yaw").value;
     let focus = $("part").value;
-    let span = Math.max(((382 + 150 * e) * h) / w, 282 + 90 * e + (42 * a) / 90) / zoom;
+    let span = Math.max(((382 + 171 * e) * h) / w, 282 + 90 * e + (42 * a) / 90) / zoom;
+    if (corners.length) span = Math.max(span, (270 + 132 * Math.sin(Math.abs(el)) + 155 * e) / zoom);
     gl.uniform2f(loc.size, (span * w) / h, span);
     vec("center", [-5, 0, 67 + 12 * e + (26 * a) / 90]);
     for (let p of parts) {
@@ -115,17 +155,22 @@
       if (p.j === "wheel") rot[1] = r * rad;
       if (p.j === "drill") rot[0] = r * rad * 2;
       if (p.j === "rail" || p.j === "drill") rot[1] = a * rad;
+      if (p.corner) rot[2] = +$(p.corner).value * rad;
       vec("turn", rot);
       vec("pivot", p.p);
-      vec(
-        "delta",
-        p.e.map((n) => e * n),
-      );
+      const delta = p.e.map((n) => e * n);
+      // Pull corner wheels off along their steered axles in the exploded view.
+      if (p.corner && p.id === "05") {
+        const travel = e * 39 * Math.sign(p.p[1]);
+        delta[0] -= travel * Math.sin(rot[2]);
+        delta[1] += travel * (Math.cos(rot[2]) - 1);
+      }
+      vec("delta", delta);
       vec("color", focus ? (focus === p.id ? [1, 0.33, 0.045] : [0.235, 0.296, 0.382]) : p.c);
       gl.bindVertexArray(p.obj);
       gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
     }
-    for (let i of ["explode", "pitch", "spin", "yaw"])
+    for (let i of ["explode", "pitch", "spin", "yaw", ...corners])
       $(i + "Out").textContent = $(i).value + (i === "explode" ? "%" : "°");
   }
   let start = null;
@@ -155,6 +200,7 @@
     el = 0.47;
     for (let id of ["explode", "pitch", "spin", "yaw"]) $(id).value = 0;
     $("part").value = "";
+    if (corners.length) preset("pivot");
     draw();
   };
   $("separate").onclick = () => {

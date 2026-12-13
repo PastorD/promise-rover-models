@@ -1,5 +1,7 @@
 # PROMISE FDM kit
 
+For swiveling front and rear wheels, see the [four-wheel steering version](https://pastord.github.io/promise-rover-models/#steering). It uses the same A-Chassis plate and wheels. This guide covers the straight-wheel version.
+
 The assembled rover measures 268 × 226.3 × 169.2 mm with the drill down on the deck. This nominal 1:12 model uses 19 printed units. Six wheels, the camera mast, the drill hinge and the auger have captive joints. The side frames stay fixed and the wheels roll straight. The hinge has no position lock or linear feed.
 
 [Interactive assembly guide](https://pastord.github.io/promise-rover-models/#view) · [Fit test](Plates/00-Check-fit.3mf) · [Individual parts](STL/)

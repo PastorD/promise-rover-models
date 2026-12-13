@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PROMISE · Four-wheel steering</title>
+    <link rel="stylesheet" href="../../assets/guide.css" />
+    <script src="parts.js" defer></script>
+    <script src="../../assets/viewer.js" defer></script>
+    <style>
+      .brand {
+        letter-spacing: 0.08em;
+      }
+      #preset button[aria-pressed="true"] {
+        background: #173d53;
+        color: white;
+        border-color: #173d53;
+      }
+      #preset {
+        justify-content: space-between;
+      }
+      #preset button {
+        flex: 1 1 auto;
+      }
+      .tools {
+        border-top: 1px solid #c3d0d8;
+        justify-content: center;
+        padding: 12px 12px 0;
+      }
+      .tools button,
+      .tools select {
+        font-size: 13px;
+      }
+      .angles {
+        background: #f1f5f8;
+      }
+      .stage {
+        background: radial-gradient(ellipse at 48% 30%, #9aafbf, #435c73);
+      }
+      canvas {
+        height: clamp(305px, 40vw, 455px);
+      }
+      header {
+        margin: 32px 0 18px;
+      }
+      header p {
+        font-size: 17px;
+      }
+      h1 {
+        font-size: clamp(31px, 5vw, 57px);
+      }
+      h2 {
+        font-size: clamp(25px, 3.8vw, 36px);
+      }
+      h3 {
+        margin-top: 23px;
+      }
+      figcaption {
+        line-height: 1.4;
+      }
+      figcaption b {
+        color: var(--ink);
+      }
+      .renders {
+        gap: 18px;
+      }
+      .renders figure {
+        position: relative;
+      }
+      .tag {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        font: 700 11px/1.5 system-ui;
+        letter-spacing: 0.06em;
+        color: white;
+        background: #193346;
+        padding: 5px 10px;
+        border-radius: 4px;
+      }
+      .steps li {
+        padding-left: 5px;
+      }
+      .steps {
+        margin-top: 22px;
+      }
+      .steps strong {
+        color: #173d53;
+      }
+      #pivot-guide .k {
+        margin-bottom: 8px;
+      }
+      code {
+        font-size: 0.85em;
+      }
+      #assembly .two {
+        align-items: center;
+      }
+      #assembly .two p {
+        font-size: 15px;
+      }
+      #assembly .two img {
+        max-height: 420px;
+        object-fit: cover;
+      }
+      #corner-steps {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 46px;
+      }
+      #corner-steps li {
+        margin-bottom: 0;
+      }
+      small {
+        line-height: 1.5;
+      }
+      #canvasWrap .sliders {
+        gap: 11px 20px;
+      }
+      @media (max-width: 720px) {
+        #preset {
+          display: grid;
+          grid-template-columns: 1fr 1fr 1fr;
+          gap: 6px;
+          padding: 10px;
+        }
+        #preset button,
+        .tools select,
+        .tools button {
+          font-size: 12px;
+          padding: 9px 4px;
+        }
+        .tools select {
+          max-width: 170px;
+        }
+        .brand {
+          flex-basis: auto;
+        }
+        nav {
+          gap: 10px;
+        }
+        nav a {
+          font-size: 12px;
+        }
+        #corner-steps {
+          display: block;
+        }
+        #corner-steps li {
+          margin-bottom: 14px;
+        }
+        #canvasWrap .sliders {
+          gap: 12px 18px;
+        }
+        .sliders input {
+          margin: 5px 0 0;
+        }
+      }
+      @media (max-width: 390px) {
+        .brand {
+          flex-basis: 100%;
+        }
+      }
+      @media print {
+        #corner-steps {
+          display: block;
+        }
+        #fallback img {
+          max-height: 270px;
+          object-fit: contain;
+        }
+        .renders img {
+          max-height: 220px;
+          object-fit: contain;
+        }
+      }
+    </style>
+  </head>
+  <body id="top">
+    <nav aria-label="Guide sections">
+      <a class="brand" href="#top">PROMISE</a><a href="#viewer">Steering</a
+      ><a href="#print">Print plates</a><a href="#pivot-guide">Corners</a
+      ><a href="#assembly">Assembly</a>
+    </nav>
+    <main>
+      <header>
+        <div class="k">FDM &nbsp; / &nbsp; 1:12 &nbsp; / &nbsp; Centauri Carbon</div>
+        <h1>Four-wheel steering</h1>
+        <p>
+          Turn each corner wheel by hand. The middle pair stays aligned and all six wheels roll. The mast
+          swivels, the drill folds up and the auger spins.
+        </p>
+      </header>
+      <div id="viewer">
+        <div id="canvasWrap" hidden>
+          <div class="bar" id="preset">
+            <button data-pose="straight">Straight</button><button data-pose="left">Left turn</button>
+            <button data-pose="right">Right turn</button><button data-pose="pivot">Pivot stance</button>
+            <button id="above">Top view</button><button id="angle">3D view</button>
+          </div>
+          <div class="stage">
+            <canvas
+              id="orbit"
+              aria-label="Steerable PROMISE rover. Use the four angle sliders to turn each wheel individually."
+            ></canvas
+            ><span>Drag to orbit · Use + or − to zoom</span>
+          </div>
+          <div class="sliders angles">
+            <label
+              >Front left<output id="FLOut"></output
+              ><input type="range" id="FL" min="-180" max="180" value="0" /></label
+            ><label
+              >Front right<output id="FROut"></output
+              ><input type="range" id="FR" min="-180" max="180" value="0" /></label
+            ><label
+              >Rear left<output id="RLOut"></output
+              ><input type="range" id="RL" min="-180" max="180" value="0" /></label
+            ><label
+              >Rear right<output id="RROut"></output
+              ><input type="range" id="RR" min="-180" max="180" value="0"
+            /></label>
+          </div>
+          <div class="bar tools">
+            <button id="reset">Reset</button><button id="separate">Explode / join</button
+            ><button id="deploy">Raise / stow</button><button id="plus" aria-label="Zoom in">+</button
+            ><button id="minus" aria-label="Zoom out">−</button>
+            <select id="part" aria-label="Highlight a part">
+              <option value="">Highlight a part</option>
+              <option value="01">01 · Chassis</option>
+              <option value="02">02 · Power pod</option>
+              <option value="03">03 · Side frames</option>
+              <option value="04">04 · Keys</option>
+              <option value="05">05 · Wheels</option>
+              <option value="06">06 · Mast</option>
+              <option value="07">07 · Camera</option>
+              <option value="08">08 · Drill seat</option>
+              <option value="09">09 · Rail</option>
+              <option value="10">10 · Auger</option>
+              <option value="11">11 · Steering pivots</option>
+              <option value="12">12 · Carriers</option>
+            </select>
+          </div>
+          <div class="sliders">
+            <label
+              >Explode <output id="explodeOut"></output
+              ><input id="explode" type="range" value="0" /></label
+            ><label
+              >Mast yaw <output id="yawOut"></output
+              ><input id="yaw" type="range" value="0" min="-180" max="180" /></label
+            ><label
+              >Drill lift <output id="pitchOut"></output
+              ><input type="range" id="pitch" value="0" max="90" /></label
+            ><label
+              >Roll &amp; spin <output id="spinOut"></output
+              ><input type="range" id="spin" value="0" max="360"
+            /></label>
+          </div>
+        </div>
+
+        <figure id="fallback">
+          <img
+            src="pivot.jpg"
+            alt="PROMISE rover in a pivot stance with the four corner wheels turned in opposite directions"
+          />
+          <figcaption>Use a browser with JavaScript and WebGL 2 for the interactive model.</figcaption>
+        </figure>
+      </div>
+      <small
+        ><b>Try Top view and Pivot stance.</b> The four wheel axes point toward a common turning center
+        between the middle wheels. The sliders move independently. The roll control turns the tires
+        together to show the bearings. It does not simulate the rolling speeds in a turn.</small
+      >
+      <section id="print">
+        <div class="k">01 &nbsp; / &nbsp; Setup</div>
+        <h2>Choose what to print</h2>
+        <p>
+          The full build uses 27 printed units on two 256 × 256 mm plates. The assembled size with the
+          wheels straight and the drill stowed is 268 × 226.3 × 169.2 mm. Use the geometry files at 100%
+          in millimeters with your own machine and filament profiles.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>What you have</th>
+                <th>Print once</th>
+                <th>Parts</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Starting from scratch</td>
+                <td><code>A-Chassis.3mf</code> and <code>B-Steering.3mf</code></td>
+                <td>11 + 16</td>
+              </tr>
+              <tr>
+                <td>Original plate A</td>
+                <td><code>B-Steering.3mf</code> only</td>
+                <td>16</td>
+              </tr>
+              <tr>
+                <td>Plate A and six unglued wheels</td>
+                <td><code>Retrofit.3mf</code> only</td>
+                <td>10</td>
+              </tr>
+              <tr>
+                <td>Printing wheels in a different material or color</td>
+                <td>Replace B with <code>Retrofit.3mf</code> and <code>Wheels-only.3mf</code></td>
+                <td>10 + 6</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Keep the chassis and four frame keys. The two new side frames replace the old ones. If the
+          original frames or wheel hubs are bonded, avoid prying them apart. Reprint any pieces that
+          cannot be separated cleanly.
+        </p>
+        <h3>Check the fit in your actual filament</h3>
+        <ol class="steps">
+          <li>
+            <b>Steering.</b> Print <code>00-Steering-fit.3mf</code>. It contains two complete pivots, one
+            carrier and a rectangular socket gauge. Let the parts cool. Test the flat tongue in the
+            gauge, then slip the carrier’s diamond socket over the peg. Hold the round housing and turn
+            the carrier through a full circle. Use no glue on the test.
+          </li>
+          <li>
+            <b>Read the marks beside the pin.</b> One raised bar identifies the 0.40 mm radial gap on the
+            left of the plate. Two bars identify 0.50 mm on the right. Use <b>Standard</b> if the one-bar
+            pivot turns smoothly. Choose <b>Loose-fit</b> if only the two-bar pivot turns. Neither gap
+            changes the fixed joints.
+          </li>
+          <li>
+            <b>Rolling bearings.</b> For a new rover, print <code>00-Check-fit.3mf</code> and turn each
+            ring using the central test key. The flat tab indicates Standard and the raised tab indicates
+            Loose-fit. Use this result for plate A and the wheels. If the pivots and wheels need
+            different gaps, use separate Retrofit and Wheels-only plates.
+          </li>
+          <li>
+            <b>If both bind,</b> check the first layer and flow, then repeat. Keep the captive shells
+            grouped. Preview the empty ring around the spindle. Avoid supports, rafts, inner brims,
+            automatic gap filling and glue in the bearing.
+          </li>
+        </ol>
+        <div class="note">
+          <b>Starting settings</b> &nbsp; Use a 0.4 mm nozzle, a 0.20 mm first layer, 0.16 mm layers,
+          four walls, five solid top and bottom layers and 15–18% infill. Keep the supplied orientations.
+          Start with PLA for the steering parts. For black PETG wheels, print the rolling test in PETG
+          and use the separate Wheels-only plate.
+        </div>
+        <small
+          >Test plates are extra. The four production pivots and carriers are all included on B or
+          Retrofit. The rectangular gauge stays off the rover.</small
+        >
+      </section>
+      <section id="pivot-guide">
+        <div class="k">02 &nbsp; / &nbsp; Steering joint</div>
+        <h2>Build one corner, then repeat it four times</h2>
+        <div class="cols renders">
+          <figure>
+            <img
+              src="exploded.jpg"
+              alt="Rectangular frame socket, orange housing, downward rotating peg, silver L carrier and separate tire"
+            /><span class="tag">EXPLODED</span>
+            <figcaption>
+              <b>11 · Pivot &nbsp; / &nbsp; 12 · Carrier &nbsp; / &nbsp; 05 · Wheel</b><br />The dark
+              block represents the frame socket. The test gauge stays off the rover.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="corner.jpg"
+              alt="Assembled corner with a clear gap between the crossbar and the wheel tread"
+            /><span class="tag">ASSEMBLED</span>
+            <figcaption>
+              <b>Two independent axes</b><br />The vertical spindle turns the carrier. The wheel rolls on
+              the horizontal hex post. The ring and pin of 11 print together in one color.
+            </figcaption>
+          </figure>
+        </div>
+        <ol id="corner-steps" class="steps">
+          <li>
+            <b>Fit the pivot to the frame.</b> Push the rectangular tongue on 11 inward through the end
+            of 03 until its shoulder seats. The broad flat cap faces up. The diamond peg points down.
+            Bond only the rectangular tongue.
+          </li>
+          <li>
+            <b>Fit the carrier.</b> Slide the diamond socket in 12 onto the peg until it meets the
+            collar. With the wheel straight, the long leg is between the chassis and tire. Point the hex
+            post outward. Put a tiny dot of gel on the tip of the peg only.
+          </li>
+          <li>
+            <b>Fit the wheel.</b> The flat bed side faces the leg. The deep open rim faces out. Press the
+            small central insert to the axle shoulder. Bond one hex flat to the insert only. Keep the
+            outer wheel free.
+          </li>
+          <li>
+            <b>Check both axes.</b> Dry-fit and test before gluing. After the adhesive cures, hold the
+            housing, turn the leg and roll the tire. Check that the crossbar clears the tread and the
+            carrier clears the frame through a full turn.
+          </li>
+        </ol>
+        <p>
+          The four pivots are free to swivel. They have no steering linkage or angle lock. The
+          rocker-shaped side frames stay rigid. For a pivot pose, start with the front left wheel at
+          −48°, front right at +48°, rear left at +45° and rear right at −45°. Positive angles point
+          toward the rover’s left.
+        </p>
+      </section>
+      <section id="assembly">
+        <div class="k">03 &nbsp; / &nbsp; Final assembly</div>
+        <h2>Join the two sides to the body</h2>
+        <p>
+          Use a small amount of gel adhesive suited to your filament. No screws, magnets or metal axles
+          are required. Dry-fit the entire assembly before bonding fixed joints.
+        </p>
+        <ol class="steps">
+          <li>
+            <b>01 + 02 · Chassis and power pod.</b> The two low square light arrays mark the front. Face
+            the pod’s round recess backward and slope the ribbed top upward toward the rear. Glue the
+            square tenons into the rear sockets.
+          </li>
+          <li>
+            <b>03 + 04 · Frames and keys.</b> Left and right are as seen from behind, looking forward.
+            Point the middle axle outward. The higher key hole goes toward the nose. Push two square keys
+            from outside each frame into the chassis. Bond their fixed faces and keep the body level
+            while curing.
+          </li>
+          <li>
+            <b>05 · Center wheels.</b> Press the two remaining wheel inserts onto the fixed middle posts,
+            deep rims facing out. Keep adhesive on the hex flats. All six tires should roll
+            independently.
+          </li>
+          <li>
+            <b>06 + 07 · Mast.</b> Bond the camera on the square peg with the lenses forward. Glue the
+            outside edge of the mast foot in the circular deck recess. Keep the middle spindle clear.
+          </li>
+          <li>
+            <b>08 + 09 · Drill.</b> Slide the rail’s hex insert over the seat post. The long arm rests
+            rearward over the deck stops. Point the seat post away from the mast. Test the swing, then
+            bond the hex insert and the base of the seat to their fixed mates.
+          </li>
+          <li>
+            <b>10 · Auger.</b> Center the cartridge over the circular relief at the front of the rail.
+            Attach only the stationary outside ring. The bit turns and the rail swings up by about 90°.
+          </li>
+        </ol>
+        <h3>Digital checks</h3>
+        <p>
+          Both pivot gaps were checked at 72 angles around the spindle. Swept-volume checks cover the
+          complete turn of the four corner assemblies. The printable parts have closed shells and the new
+          parts showed no isolated starts in sampled layers. Fit and durability still need a physical
+          print.
+        </p>
+      </section>
+    </main>
+    <footer>
+      <a href="#top">Back to top ↑</a>
+      <p>
+        Independent PROMISE model derived from NASA/JPL-Caltech visualization assets. The separate corner
+        steering arrangement was inspired by
+        <a href="https://morethan3d.com/how-to-print-assemble-the-perseverance/"
+          >Morethan3D’s Perseverance build guide</a
+        >. The printed pivot and carrier were designed for this model. Renders show the actual geometry
+        with illustrative colors.
+      </p>
+    </footer>
+  </body>
+</html>
