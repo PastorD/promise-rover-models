@@ -13,7 +13,8 @@ def generate_launch_description():
     share=Path(get_package_share_directory('promise_description'))
     gz_share=Path(get_package_share_directory('ros_gz_sim'))
     description=xacro.process_file(str(share/'urdf/promise.gazebo.urdf.xacro')).toxml()
-    gazebo=IncludeLaunchDescription(PythonLaunchDescriptionSource(str(gz_share/'launch/gz_sim.launch.py')),launch_arguments={'gz_args':'-r '+str(share/'worlds/moon.sdf')+' --gui-config '+str(share/'config/gazebo_gui.config')}.items())
+    gz_args=DeclareLaunchArgument('gz_args',default_value='-r '+str(share/'worlds/moon.sdf')+' --gui-config '+str(share/'config/gazebo_gui.config'))
+    gazebo=IncludeLaunchDescription(PythonLaunchDescriptionSource(str(gz_share/'launch/gz_sim.launch.py')),launch_arguments={'gz_args':LaunchConfiguration('gz_args')}.items())
     rsp=Node(package='robot_state_publisher',executable='robot_state_publisher',parameters=[{'robot_description':description,'use_sim_time':True}])
     spawn=Node(package='ros_gz_sim',executable='create',arguments=['-topic','robot_description','-name','promise','-z','0.92'],output='screen')
     # One spawner, so activation requests queue instead of racing while Gazebo loads sensors.
@@ -27,4 +28,4 @@ def generate_launch_description():
     rviz=Node(package='rviz2',executable='rviz2',arguments=['-d',str(share/'config/promise.rviz')],parameters=[{'use_sim_time':True}],condition=IfCondition(LaunchConfiguration('rviz')))
     # Gazebo rewrites package:// mesh URIs to model://, resolved against this path.
     resources=AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH',str(share.parent))
-    return LaunchDescription([rviz_arg,resources,gazebo,rsp,bridge,spawn,RegisterEventHandler(OnProcessExit(target_action=spawn,on_exit=controllers)),drive,info,lidar_filter,rviz])
+    return LaunchDescription([rviz_arg,gz_args,resources,gazebo,rsp,bridge,spawn,RegisterEventHandler(OnProcessExit(target_action=spawn,on_exit=controllers)),drive,info,lidar_filter,rviz])

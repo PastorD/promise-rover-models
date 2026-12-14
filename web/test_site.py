@@ -1,0 +1,188 @@
+"""Run the generated site at a project subpath in Chromium with software WebGL."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import shutil
+import tempfile
+from threading import Thread
+from xml.etree import ElementTree as ET
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / ".build-pages"
+
+
+def smoke(page, url, cpu):
+    # SwiftShader can take longer than Playwright’s default timeout to drain
+    # outstanding frames when navigating away from the full-resolution GLB.
+    page.set_default_timeout(90000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+    page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
+    locator = page.locator
+
+    def ready():
+        expect(locator("#loading")).to_be_hidden(timeout=60000)
+        assert not errors, errors
+        assert ("CPU view" in locator("#stats").inner_text()) == cpu
+        if cpu:
+            # Opaque pixels belong to the rover. A blank canvas with a translucent
+            # shadow or grid alone must not pass, even if the controls all work.
+            page.wait_for_function("""() => {
+                const canvas = document.getElementById('scene');
+                const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+                let count = 0;
+                for (let i=3; i<pixels.length; i+=4) if (pixels[i] === 255) count++;
+                return count > 10000;
+            }""", timeout=10000)
+
+    page.goto(url)
+    ready()
+    urdf = ET.parse(OUT / "promise.urdf")
+    joints = [j.get("name") for j in urdf.findall("joint") if j.get("type") != "fixed"]
+    assert locator("#groups input[type=range]").evaluate_all("inputs => inputs.map(i => i.id).sort()") == sorted(joints)
+    assert locator("#links input").count() == len(urdf.findall("link"))
+    results = ROOT / ".build-results"
+    results.mkdir(exist_ok=True)
+    prefix = "cpu-" if cpu else ""
+    page.screenshot(path=results / (prefix + "explorer.png"))
+    before = locator("#scene").screenshot()
+
+    def value(joint):
+        return float(locator("#" + joint + "_joint").input_value())
+
+    for side, direction in [("Left", 1), ("Right", -1)]:
+        for angle in (30, 45):
+            page.get_by_text(f"{side} {angle}°", exact=True).click()
+            inside = "front_" + side.lower() + "_steer"
+            assert abs(value(inside) - direction * angle) < .01
+            assert value("rear_left_steer") * direction < 0
+    page.get_by_text("In place", exact=True).click()
+    assert value("front_left_steer") < 0 < value("front_right_steer")
+    assert locator("#scene").screenshot() != before
+    right = locator("#rocker_right_joint + input")
+    right.fill("12")
+    right.press("Enter")
+    assert abs(value("rocker_left") + 12) < .01
+    locator("#reset").click()
+    assert value("rocker_right") == value("front_left_steer") == 0
+    locator("#frame-tab").click()
+    locator("#all").click()
+    assert locator("#links input:checked").count() == len(urdf.findall("link"))
+    locator("#none").click()
+    assert locator("#links input:checked").count() == 0
+    locator("#search").fill("os1_lidar")
+    locator("#links label:visible input").check()
+    expect(locator(".label:visible")).to_have_text("os1_lidar_frame")
+    locator("#angle").select_option("top")
+    locator("#closer").click()
+    locator("#home").click()
+    expect(locator("#angle")).to_have_value("iso")
+    page.set_viewport_size({"width": 390, "height": 844})
+    locator("#joint-tab").click()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=results / (prefix + "mobile.png"))
+    page.set_viewport_size({"width": 1280, "height": 800})
+
+    locator("nav [data-view=mujoco]").click()
+    ready()
+    initial_scan = locator("#returns").text_content()
+    assert int(initial_scan.split()[0].replace(",", "")) > 10000
+    assert float(locator("#speed").get_attribute("max")) >= 1
+    page.screenshot(path=results / (prefix + "mujoco.png"))
+    locator("#lidar").uncheck()
+    expect(locator("#returns")).to_have_text("Off")
+    locator("#lidar").check()
+    expect(locator("#returns")).to_have_text(initial_scan)
+    if cpu:
+        # Check that real ground and obstacle returns appear in the fallback renderer.
+        page.wait_for_function("""() => {
+            const canvas = document.getElementById('scene');
+            const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+            let ground = 0, ramp = 0;
+            for (let i=0; i<pixels.length; i+=4) {
+                if (pixels[i] === 88 && pixels[i+1] === 228 && pixels[i+2] === 218) ground++;
+                if (pixels[i] === 255 && pixels[i+1] === 234 && pixels[i+2] === 148) ramp++;
+            }
+            return ground > 1000 && ramp > 100;
+        }""", timeout=10000)
+        command = locator("#command")
+        page.keyboard.down("ArrowLeft")
+        expect(command).to_have_text("Steer left")
+        page.keyboard.down("w")
+        expect(command).to_have_text("Forward left")
+        page.keyboard.up("ArrowLeft")
+        expect(command).to_have_text("Forward")
+        page.keyboard.up("w")
+        expect(command).to_have_text("Ready", timeout=15000)
+        expect(locator("#run")).to_have_text("Run simulation")
+        for key, label in [("ArrowUp", "Forward"), ("s", "Reverse"), ("ArrowRight", "Steer right"),
+                           ("ArrowDown", "Reverse"), ("q", "Spin left"), ("e", "Spin right")]:
+            page.keyboard.down(key)
+            expect(command).to_have_text(label)
+            if key in ("q", "e"):
+                expect(locator("#rate")).to_contain_text("rad/s")
+            page.keyboard.up(key)
+        page.keyboard.down("a")
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        page.keyboard.up("a")
+        expect(command).to_have_text("Ready")
+        assert not locator("#keys .active").count()
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        button = locator("#keys [data-key=d]")
+        button.scroll_into_view_if_needed()
+        box = button.bounding_box()
+        page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]/2)
+        page.mouse.down()
+        expect(command).to_have_text("Steer right")
+        page.mouse.up()
+        locator("#restart").click()
+        expect(locator("#returns")).to_have_text(initial_scan)
+        page.screenshot(path=results / (prefix + "mujoco-mobile.png"))
+        page.set_viewport_size({"width": 1280, "height": 800})
+    locator("#run").click()
+    page.wait_for_function("parseFloat(document.querySelector('#clock').textContent) > .15")
+    locator("#run").click()
+    assert int(locator("#contacts").text_content()) > 0
+    locator("#restart").click()
+    expect(locator("#clock")).to_have_text("0.00 s")
+    locator("nav [data-view=clip]").click()
+    ready()
+    locator("#play").click()
+    page.wait_for_function("document.querySelector('#scrub').valueAsNumber > 0")
+    locator("#scrub").fill("2.5")
+    expect(locator("#elapsed")).to_have_text("2.50 / 8.00 s")
+    locator("#rewind").click()
+    expect(locator("#scrub")).to_have_value("0")
+    locator("nav [data-view=docs]").click()
+    expect(locator("article h1")).to_contain_text("PROMISE")
+    assert locator("article table").count() > 0
+    page.evaluate("""async () => Promise.all([...document.images].map(image => {
+        image.loading = 'eager'; return image.decode();
+    }))""")
+    assert not errors, errors
+    print("Explorer, joint controls, frames, camera, MuJoCo, GLB and README passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
+        (Path(tmp) / "promise-rover-models").symlink_to(OUT, target_is_directory=True)
+        handler = partial(SimpleHTTPRequestHandler, directory=tmp)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for cpu in [True, False]:
+                args = ["--disable-webgl"] if cpu else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+                print("Testing", "Canvas 2D" if cpu else "WebGL 2", flush=True)
+                browser = pw.chromium.launch(executable_path=os.getenv("CHROME") or shutil.which("google-chrome"),
+                                             args=args)
+                try:
+                    smoke(browser.new_page(), f"http://127.0.0.1:{server.server_port}/promise-rover-models/", cpu)
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151b">
+  <title>PROMISE rover · Explorer</title>
+  <link rel="stylesheet" href="style.css?v=@VERSION@">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}
+  </script>
+  <script type="module" src="app.js?v=@VERSION@"></script>
+</head>
+<body class="viewer" data-version="@VERSION@">
+  @HEADER@
+  <main>
+    <section id="viewport" aria-label="3D scene">
+      <canvas id="scene" aria-label="PROMISE rover. Drag to orbit, scroll or pinch to zoom, right-drag to pan."></canvas>
+      <div class="source">
+        <div><i></i><a id="file" href="@REPO@/blob/@SHA@/ros2/promise_description/urdf/promise.gazebo.urdf.xacro">promise.gazebo.urdf.xacro</a></div>
+        <small id="stats"></small>
+      </div>
+      <div class="tools" aria-label="View controls">
+        <button id="home" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+        <button id="closer" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button id="farther" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button id="grid" aria-pressed="true" aria-label="Toggle grid" title="Toggle grid"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 10h14M5 14h14M10 5v14M14 5v14"/></svg></button>
+      </div>
+      <div id="loading" role="status">Opening rover model…</div>
+      <div id="axis" aria-hidden="true"><canvas width="160" height="160"></canvas></div>
+      <div id="hint">Drag to orbit <b>·</b> Scroll to zoom <b>·</b> Right-drag to pan</div>
+      <select id="angle" aria-label="Camera angle">
+        <option value="iso">Perspective</option>
+        <option value="front">Front</option>
+        <option value="rear">Rear</option>
+        <option value="top">Top</option>
+        <option value="left">Left</option>
+        <option value="right">Right</option>
+        <option value="free" disabled>Free orbit</option>
+      </select>
+    </section>
+    <aside id="panel" aria-label="Model controls">
+      <section id="explore" hidden>
+        <div class="tabs">
+          <button id="joint-tab" aria-pressed="true">Joints <span></span></button>
+          <button id="frame-tab" aria-pressed="false">Frames <span></span></button>
+        </div>
+        <div id="joints">
+          <section class="pad">
+            <div class="row"><h3>Steering presets</h3><button id="reset" class="text">Reset all</button></div>
+            <div class="presets"></div>
+            <p class="note">Angles refer to the inside front wheel.</p>
+          </section>
+          <div id="groups"></div>
+        </div>
+        <div id="frames" class="pad" hidden>
+          <div class="row"><h3>Link frames</h3><button id="all" class="text">Show all</button><button id="none" class="text">Hide all</button></div>
+          <div class="legend"><b>X</b><b>Y</b><b>Z</b><label><input type="checkbox" id="labels" checked> Names</label></div>
+          <input id="search" type="search" placeholder="Filter by link name" aria-label="Filter by link name">
+          <div id="links"></div>
+        </div>
+      </section>
+      <section id="mujoco" class="pad" hidden>
+        <h2>MuJoCo <span>4.0</span></h2>
+        <p class="course-note">Drive straight for 2 m to reach a 12 cm ramp under the left wheels.</p>
+        <div class="playbar"><button id="run" class="primary">Run simulation</button><button id="restart">Reset</button></div>
+        <div class="row"><h3>Hold to drive</h3><output id="command"></output></div>
+        <div id="keys" aria-label="Drive controls">
+          <button data-key="q" aria-label="Spin left"><kbd>Q</kbd> ↶</button>
+          <button data-key="w" aria-label="Drive forward"><kbd>W</kbd> ↑</button>
+          <button data-key="e" aria-label="Spin right"><kbd>E</kbd> ↷</button>
+          <button data-key="a" aria-label="Steer left"><kbd>A</kbd> ←</button>
+          <button data-key="s" aria-label="Drive backward"><kbd>S</kbd> ↓</button>
+          <button data-key="d" aria-label="Steer right"><kbd>D</kbd> →</button>
+        </div>
+        <p class="note">Arrows or WASD to drive and steer. Q / E to spin in place. Release to brake.</p>
+        <label class="field">Drive speed <output id="rate"></output><input id="speed" type="range" min="-1" max="1" value=".8" step=".05"></label>
+        <div class="row"><label class="check"><input type="checkbox" id="lidar" checked> OS1 point cloud</label><output id="returns"></output></div>
+        <div class="cloud-key"><span>Ground</span><span>Ramp</span></div>
+        <h3>Cruise presets</h3>
+        <div class="presets"></div>
+        <p class="note">Negative speed reverses a preset. Manual controls use the speed magnitude.</p>
+        <label class="row">Gravity<select id="gravity"><option value="1.62">Moon · 1.62 m/s²</option><option value="9.81">Earth · 9.81 m/s²</option></select></label>
+        <label class="check"><input type="checkbox" id="follow" checked> Follow rover</label>
+        <h3>Live telemetry</h3>
+        <dl>
+          <dt>Simulated time</dt><dd id="clock"></dd>
+          <dt>Position X / Y (m)</dt><dd id="position"></dd>
+          <dt>Heading</dt><dd id="heading"></dd>
+          <dt>Body roll</dt><dd id="roll"></dd>
+          <dt>Contacts</dt><dd id="contacts"></dd>
+        </dl>
+        <a href="readme.html#run-in-mujoco-40">MuJoCo instructions ↗</a>
+      </section>
+      <section id="clip" class="pad" hidden>
+        <h2>Wheel loop</h2>
+        <p>The GLB’s six wheels turn together around their own axles. Scrub the original animation or play it on repeat.</p>
+        <div class="playbar"><button id="play" class="primary">Play animation</button><button id="rewind">Rewind</button></div>
+        <label class="field">Timeline <output id="elapsed"></output><input type="range" id="scrub" min="0" step=".01" value="0"></label>
+        <label class="row">Playback speed<select id="pace"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <a href="readme.html#blender-and-glb">Blender and GLB instructions ↗</a>
+      </section>
+    </aside>
+  </main>
+  <footer><a href="NOTICE.md.txt">Geometry by NASA/JPL-Caltech · Ouster</a><span>Independent reconstruction</span><a href="promise.urdf" download>Expanded URDF ↓</a><a href="readme.html#browser-and-ci">About &amp; licenses</a></footer>
+</body>
+</html>
