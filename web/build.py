@@ -1,0 +1,278 @@
+"""Build the standalone explorer from the ROS package, README and simulator exports."""
+import hashlib
+import html
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from urllib.parse import urlsplit
+from xml.etree import ElementTree as ET
+
+import collada
+from markdown_it import MarkdownIt
+import numpy as np
+import trimesh
+import xacro.substitution_args
+
+WEB = Path(__file__).resolve().parent
+ROOT = WEB.parent
+ROS = ROOT / "ros2/promise_description"
+OUT = ROOT / ".build-pages"
+MODULES = WEB / "node_modules"
+SHA = os.getenv("GITHUB_SHA") or subprocess.check_output(
+    ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+REPO = "https://github.com/" + os.getenv("GITHUB_REPOSITORY", "PastorD/promise-rover-models")
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from printing.build import build as build_printing
+from kinematics import CENTERS, STEER_ORDER, WHEEL_ORDER, wheel_commands
+from sensor_rays import head_visibility, ray_directions
+
+
+def expand():
+    """Use the same xacro processor as ROS, resolving the local package without ament."""
+    def find(name):
+        if name != "promise_description":
+            raise ValueError(f"Unknown package {name}")
+        return str(ROS)
+
+    with patch.object(xacro.substitution_args, "_eval_find", find):
+        doc = xacro.process_file(str(ROS / "urdf/promise.gazebo.urdf.xacro"))
+    robot = ET.fromstring(doc.toxml().replace(str(ROS), "package://promise_description"))
+    ET.indent(robot)
+    ET.ElementTree(robot).write(OUT / "promise.urdf", encoding="utf-8", xml_declaration=True)
+    return robot
+
+
+def pack(source, name):
+    # Preserve named link pivots even when two neighboring pieces share a material.
+    # Use the same pivots and animation for browsers without WebGL 2.
+    for file, options in [(name, []), ("lite-" + name, ["-sp", "-si", "0.12", "-se", "0.01"])]:
+        subprocess.run([MODULES / ".bin/gltfpack", "-i", source, "-o", OUT / file,
+                        "-cc", "-ce", "ext", "-kn", "-vp", "16", "-vn", "12", *options], check=True)
+        print(file, (OUT / file).stat().st_size, "bytes", flush=True)
+
+
+def geometry(robot):
+    """Pack the referenced Z-up DAEs once. The browser applies URDF origins and scales."""
+    scene = trimesh.Scene()
+    nodes = {}
+    for mesh in robot.findall("link/visual/geometry/mesh"):
+        uri = mesh.attrib["filename"]
+        if uri in nodes:
+            continue
+        path = (ROS / uri.removeprefix("package://promise_description/")).resolve()
+        if not path.is_relative_to(ROS) or path.suffix != ".dae":
+            raise ValueError(f"Expected a package-local DAE, got {uri}")
+        doc = collada.Collada(str(path))
+        if doc.assetInfo.upaxis != "Z_UP" or doc.assetInfo.unitmeter != 1:
+            raise ValueError(f"{uri} must be Z up and in metres")
+        nodes[uri] = []
+        for geometry in doc.scene.objects("geometry"):
+            for part in geometry.primitives():
+                if not isinstance(part, collada.triangleset.BoundTriangleSet):
+                    raise ValueError(f"Expected triangles in {uri}")
+                # Collada indexes corners by both position and normal. Keep sharp edges.
+                idx = part.vertex_index
+                rgba = part.material.effect.diffuse
+                mat = trimesh.visual.material.PBRMaterial(
+                    baseColorFactor=np.rint(np.array(rgba[:3]) * 255).astype(np.uint8),
+                    metallicFactor=.14, roughnessFactor=.62, doubleSided=True)
+                item = trimesh.Trimesh(vertices=part.vertex[idx].reshape(-1, 3),
+                    faces=np.arange(idx.size).reshape(-1, 3),
+                    vertex_normals=part.normal[part.normal_index].reshape(-1, 3),
+                    visual=trimesh.visual.TextureVisuals(material=mat), process=False)
+                name = f"part_{len(scene.geometry)}"
+                nodes[uri].append(name)
+                scene.add_geometry(item, node_name=name, geom_name=name)
+        if not nodes[uri]:
+            raise ValueError(f"Empty visual {uri}")
+    with TemporaryDirectory() as folder:
+        raw = Path(folder) / "parts.glb"
+        scene.export(raw)
+        pack(raw, "parts.glb")
+    return nodes
+
+
+def presets():
+    """Use the project's drive adapter. Labels refer to the inside front wheel."""
+    poses = []
+    for label, angle in [("Default", 0), ("Left 30°", 30), ("Right 30°", -30),
+                         ("Left 45°", 45), ("Right 45°", -45), ("In place", None)]:
+        speed, yaw = .10, 0.
+        if angle is None:
+            speed, yaw = 0., .10
+        elif angle:
+            x, y = CENTERS["front_left" if angle > 0 else "front_right"]
+            yaw = speed / (y + x / math.tan(math.radians(angle)))
+        wheels, steer = wheel_commands(speed, yaw)
+        poses.append(dict(label=label, angle=angle, steering=dict(zip(STEER_ORDER, steer)),
+                          wheels=dict(zip(WHEEL_ORDER, wheels))))
+    return poses
+
+
+def lidar():
+    """Use the same optical grid and enclosure aperture as the native OS1 scanner."""
+    config = json.loads((ROOT / "data/os1_rev8_profile.json").read_text())
+    rays = ray_directions(config)[head_visibility(config)]
+    rays.astype("<f4").tofile(OUT / "os1.bin")
+    return {key: config[key] for key in ("frame", "rate_hz", "min_range_m", "max_range_m")}
+
+
+def physics():
+    """Replace render-only assets with the shared Three.js visuals. Preserve dynamics."""
+    tree = ET.parse(ROOT / "mujoco/promise.xml")
+    root = tree.getroot()
+    for body in root.iter("body"):
+        for geom in body.findall("geom[@mesh]"):
+            if not all(geom.get(k) == "0" for k in ("contype", "conaffinity", "density")):
+                raise ValueError("Contact mesh needs to be bundled for MuJoCo")
+            body.remove(geom)
+    asset = root.find("asset")
+    for mesh in asset.findall("mesh"):
+        asset.remove(mesh)
+    # The 131072-value user sensor is filled only by the separate Python scanner.
+    for user in root.findall("sensor/user[@name='os1_ranges']"):
+        root.find("sensor").remove(user)
+    # The leading tire meets the incline just before its center crosses the toe.
+    # Account for tire radius to start climbing after 2 m of straight travel.
+    world = root.find("worldbody")
+    base = world.find("body[@name='base_link']")
+    rocker = base.find("body[@name='rocker_left']")
+    steer = rocker.find("body[@name='front_left_steer']")
+    wheel = steer.find("body[@name='front_left_wheel']")
+    radius = float(wheel.find("geom[@type='cylinder']").get("size").split()[0])
+    front = sum(float(body.get("pos").split()[0]) for body in (base, rocker, steer, wheel))
+    length, deck, height = 1.1, .8, .12
+    start = front + 2.0 + radius * math.tan(math.atan2(height, length) / 2)
+    top = start + length
+    profile = [(start, 0), (top, height), (top + deck, height), (top + deck + length, 0)]
+    sides = [.60, 1.65]  # Positive Y spans the three left tires only.
+    vertices = [str(v) for y in sides for x, z in profile for v in (x, y, z)]
+    ET.SubElement(asset, "mesh", name="left_ramp", vertex=" ".join(vertices))
+    ET.SubElement(world, "geom", name="left_ramp", type="mesh", mesh="left_ramp")
+    tree.write(OUT / "dynamics.xml", encoding="utf-8")
+    return dict(profile=profile, sides=sides)
+
+
+def dependencies():
+    sources = {
+        "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2": "sans.woff2",
+        "@fontsource-variable/space-grotesk/LICENSE": "sans-license.txt",
+        "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2": "mono.woff2",
+        "@fontsource/ibm-plex-mono/LICENSE": "mono-license.txt",
+        "three/build/three.core.min.js": "three.core.min.js",
+        "three/build/three.module.min.js": "three.module.min.js",
+        "three/examples/jsm/controls/OrbitControls.js": "controls/OrbitControls.js",
+        "three/examples/jsm/environments/RoomEnvironment.js": "environments/RoomEnvironment.js",
+        "three/examples/jsm/loaders/GLTFLoader.js": "loaders/GLTFLoader.js",
+        "three/examples/jsm/utils/BufferGeometryUtils.js": "utils/BufferGeometryUtils.js",
+        "three/LICENSE": "three-license.txt",
+        "meshoptimizer/meshopt_decoder.mjs": "meshopt_decoder.js",
+        "meshoptimizer/LICENSE.md": "meshoptimizer-license.txt",
+        "@mujoco/mujoco/mujoco.js": "mujoco.js",
+        "@mujoco/mujoco/mujoco.wasm": "mujoco.wasm",
+    }
+    for source, name in sources.items():
+        dest = OUT / "vendor" / name
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(MODULES / source, dest)
+    shutil.copyfile("/usr/share/common-licenses/Apache-2.0", OUT / "vendor/mujoco-license.txt")
+    for name in ("NOTICE.md", "LICENSE"):
+        shutil.copyfile(ROOT / name, OUT / (name + ".txt"))
+
+
+def readme():
+    """Render Markdown statically. Ship referenced images and pin other local links."""
+    md = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
+    tokens = md.parse((ROOT / "README.md").read_text())
+    contents = []
+    for i, token in enumerate(tokens):
+        if token.type == "heading_open":
+            label = tokens[i + 1].content
+            anchor = re.sub(r"[^\w -]", "", label.lower()).replace(" ", "-")
+            token.attrSet("id", anchor)
+            if token.tag == "h2":
+                contents.append(f'<a href="#{anchor}">{html.escape(label)}</a>')
+        for child in token.children or []:
+            if child.type not in ("link_open", "image"):
+                continue
+            attr = "src" if child.type == "image" else "href"
+            url = child.attrGet(attr)
+            public = "https://pastord.github.io/promise-rover-models/"
+            if url.startswith(public):
+                child.attrSet(attr, "./" + url.removeprefix(public))
+                continue
+            parts = urlsplit(url)
+            if parts.scheme or parts.netloc or not parts.path:
+                continue
+            source = (ROOT / parts.path).resolve()
+            if not source.is_relative_to(ROOT) or not source.exists():
+                raise ValueError(f"Broken README link {url}")
+            if attr == "src":
+                dest = OUT / source.relative_to(ROOT)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, dest)
+                child.attrSet("loading", "lazy")
+            else:
+                kind = "tree" if source.is_dir() else "blob"
+                child.attrSet("href", f"{REPO}/{kind}/{SHA}/{url}")
+    return md.renderer.render(tokens, md.options, {}), "\n".join(contents)
+
+
+def main():
+    with (ROOT / "glb/promise.glb").open("rb") as source:
+        magic = source.read(4)
+    if magic != b"glTF":
+        raise SystemExit("Missing GLB. Install Git LFS and run git lfs pull.")
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    shutil.copytree(WEB / "site", OUT)
+    dependencies()
+    robot = expand()
+    manifest = dict(meshes=geometry(robot), presets=presets(), ramp=physics(), lidar=lidar())
+    pack(ROOT / "glb/promise.glb", "wheels.glb")
+    revision = hashlib.sha256((OUT / "promise.urdf").read_bytes() + SHA.encode()).hexdigest()[:12]
+    manifest["revision"] = revision
+    (OUT / "model.json").write_text(json.dumps(manifest))
+    (OUT / "version.txt").write_text(revision)
+    # Keep an open tab from combining a new entry point with cached local modules.
+    for module in OUT.glob("*.js"):
+        module.write_text(re.sub(r"from '(\./[\w-]+\.js)'", rf"from '\1?v={revision}'", module.read_text()))
+    build_printing(OUT / "printing")
+    render_pages(revision)
+
+
+def render_pages(revision):
+    """Use project-relative navigation at both the site root and /printing/."""
+    body, toc = readme()
+    template = (WEB / "header.html").read_text()
+    for path, active in [("index.html", None), ("readme.html", "docs"), ("printing/index.html", "printing")]:
+        page = OUT / path
+        prefix = "../" if active == "printing" else "./"
+        header = template.replace("@ROOT@", prefix)
+        # The interactive viewer sets its current tab from the URL query.
+        if active:
+            tab = f'data-view="{active}"'
+            header = header.replace(tab, tab + ' aria-current="page"')
+        document = page.read_text()
+        if active == "printing":
+            styles = '\n    '.join(
+                f'<link rel="stylesheet" media="screen" href="../{name}.css?v={revision}">'
+                for name in ("site", "printing"))
+            document = document.replace("<!-- site-styles -->", styles)
+            # Keep the embedded viewer data and the rendering code at the same revision.
+            document = re.sub(r'((?:src|href)="assets/[^"]+\.(?:css|js))"', rf'\1?v={revision}"', document)
+        document = (document.replace("<!-- site-header -->", header)
+                    .replace("@REPO@", REPO).replace("@SHA@", SHA).replace("@SHORT@", SHA[:7])
+                    .replace("@VERSION@", revision).replace("@TOC@", toc).replace("@README@", body))
+        page.write_text(document)
+
+
+if __name__ == "__main__":
+    main()

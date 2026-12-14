@@ -19,3 +19,6 @@ source_assets/
 ros2/build/
 ros2/install/
 ros2/log/
+
+# Static explorer dependencies
+web/node_modules/

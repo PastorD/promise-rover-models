@@ -1,0 +1,97 @@
+name: Model checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gazebo:
+    name: Jazzy and Harmonic in Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/gazebo"
+          docker run --rm --shm-size=1g -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/gazebo:/results" \
+            ros:jazzy-ros-base bash /repo/ci/gazebo.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: gazebo-logs
+          path: ${{ runner.temp }}/gazebo/
+          retention-days: 7
+
+  validate:
+    name: Xacro, meshes, MuJoCo, GLB, USD and sensors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      MUJOCO_GL: egl
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          lfs: true
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          cache-suffix: ${{ github.job }}
+      - name: Install Mesa for offscreen EGL rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri libgl1
+      - name: Validate current exports and compare sensor transforms
+        run: |
+          uv venv .build-sim --python 3.12
+          uv pip install --python .build-sim/bin/python mujoco==4.0.0 usd-core==26.11 \
+            numpy scipy trimesh yourdfpy xacro pillow
+          # Do not inherit the previously recorded Gazebo pass from validation.json.
+          rm -f validation.json
+          .build-sim/bin/python scripts/validate.py
+          .build-sim/bin/python scripts/validate_sensors.py
+          .build-sim/bin/python scripts/validate_recessed_exports.py
+      - name: Drive on the flat and render the ramp with lidar and camera
+        run: bash ci/mujoco.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: simulation-reports
+          path: |
+            .build-results/
+            validation.json
+            references/sensor_validation.json
+            references/recessed_exports_validation.json
+          include-hidden-files: true
+          retention-days: 7
+
+  examples:
+    name: Blender scene and Newton CPU drive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          lfs: true
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          cache-suffix: ${{ github.job }}
+      - name: Open the Blender scene and ray-test the lidar aperture
+        run: |
+          uv venv .build-bpy --python 3.11
+          uv pip install --python .build-bpy/bin/python bpy==4.5.3 pillow numpy==1.26.4
+          .build-bpy/bin/python scripts/check_recessed_blender.py
+      - name: Install Newton and drive 20 cm on rigid ground without CUDA
+        working-directory: newton_sim
+        run: |
+          uv sync --locked --python 3.12
+          uv run --locked drive.py --flat-ground --no-sensors --viewer null --device cpu --distance 0.20 --test

@@ -12,7 +12,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-SITE = ROOT.parent / ".build-printing"
+DEFAULT_SITE = ROOT.parent / ".build-printing"
 VERTEX = struct.Struct("<3f")
 FACE = struct.Struct("<B3i")
 TRIANGLE = struct.Struct("<12fH")
@@ -161,8 +161,8 @@ def offline_guide(html, files):
         + """</style>
 </head>
 <body id="top">
-  <nav aria-label="Guide">
-    <a class="brand" href="#top">PROMISE</a>
+  <nav class="guide-nav" aria-label="Guide">
+    <a class="guide-brand" href="#top">PROMISE</a>
     <a href="#fdm">Fit tests</a><a href="#colors">Print by color</a>
     <a href="#view">3D view</a><a href="#build">Assembly</a>
   </nav>
@@ -198,7 +198,7 @@ def offline_guide(html, files):
     return page + "</body></html>\n"
 
 
-def kit(html):
+def kit(html, site):
     files = fdm_files()
     folder = ROOT / "FDM"
     actual = {
@@ -214,15 +214,15 @@ def kit(html):
             check_plate(source)
         elif source.suffix == ".stl":
             check_stl(source)
-        dest = SITE / "FDM" / name
+        dest = site / "FDM" / name
         dest.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(source, dest)
-    guide = SITE / "FDM/Guide.html"
+    guide = site / "FDM/Guide.html"
     guide.write_text(offline_guide(html, files), encoding="utf-8")
-    target = SITE / "PROMISE-FDM.zip"
+    target = site / "PROMISE-FDM.zip"
     with ZipFile(target, "w", ZIP_DEFLATED) as archive:
         for name in files + ["Guide.html"]:
-            archive.write(SITE / "FDM" / name, name)
+            archive.write(site / "FDM" / name, name)
         for name in ("NOTICE.md", "LICENSE"):
             archive.write(ROOT.parent / name, name)
     with ZipFile(target) as archive:
@@ -239,28 +239,29 @@ def check_links(html, directory):
     return parser.links
 
 
-def build():
+def build(site=DEFAULT_SITE):
+    """Export a complete guide to a standalone folder or the project site."""
     for folder in ("FDM", "Resin", "Ornament", "assets"):
-        (SITE / folder).mkdir(exist_ok=True, parents=True)
+        (site / folder).mkdir(exist_ok=True, parents=True)
     for path in (ROOT / "assets").iterdir():
         if path.suffix in {".css", ".js", ".jpg"}:
-            shutil.copyfile(path, SITE / "assets" / path.name)
+            shutil.copyfile(path, site / "assets" / path.name)
     for path in sorted((ROOT / "Resin/meshes").glob("*.ply.xz")):
-        export_stl(path, SITE / "Resin" / path.name.replace(".ply.xz", ".stl"))
+        export_stl(path, site / "Resin" / path.name.replace(".ply.xz", ".stl"))
     for folder in ("Resin", "assets"):
         for path in (ROOT / folder).glob("*.glb.zip"):
             with ZipFile(path) as archive:
                 glb = archive.read(path.stem)
                 if glb[:4] != b"glTF":
                     raise ValueError(path)
-                (SITE / folder / path.stem).write_bytes(glb)
+                (site / folder / path.stem).write_bytes(glb)
     for ext, check in ((".3mf", check_plate), (".stl", check_stl)):
         path = ROOT / "Ornament" / ("PROMISE-Ornament-Right" + ext)
         check(path)
-        shutil.copyfile(path, SITE / "Ornament" / path.name)
+        shutil.copyfile(path, site / "Ornament" / path.name)
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     check_links(html, ROOT)
-    kit(html)
+    kit(html, site)
     html = (
         html.replace("Resin/meshes/", "Resin/")
         .replace(".ply.xz", ".stl")
@@ -276,11 +277,11 @@ def build():
     start = html.index("<!-- source-only -->")
     end = html.index("<!-- end-source -->", start) + len("<!-- end-source -->")
     html = html[:start] + html[end:]
-    links = check_links(html, SITE)
+    links = check_links(html, site)
     if not {"PROMISE-FDM.zip", "FDM/Guide.html", "FDM/00-Fit-tests.3mf"} <= links:
         raise ValueError("Missing FDM download")
-    (SITE / "index.html").write_text(html, encoding="utf-8")
-    print(f"Open {SITE / 'index.html'}")
+    (site / "index.html").write_text(html, encoding="utf-8")
+    print(f"Open {site / 'index.html'}")
 
 
 if __name__ == "__main__":

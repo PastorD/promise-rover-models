@@ -19,12 +19,12 @@ body {
   margin: 0;
 }
 main,
-nav,
+.guide-nav,
 footer {
   width: min(1080px, 92%);
   margin: auto;
 }
-nav {
+.guide-nav {
   display: flex;
   gap: 19px;
   align-items: center;
@@ -37,10 +37,10 @@ a {
   color: #145c7b;
   text-underline-offset: 3px;
 }
-nav a {
+.guide-nav a {
   text-decoration: none;
 }
-header {
+main header {
   margin: 37px 0 28px;
 }
 h1,
@@ -78,7 +78,7 @@ p {
   text-transform: uppercase;
   color: var(--heat);
 }
-header p {
+main header p {
   font-size: 18px;
   color: var(--sub);
   margin-top: 16px;
@@ -261,13 +261,13 @@ strong {
   .sliders {
     grid-template-columns: 1fr 1fr;
   }
-  header {
+  main header {
     margin-top: 23px;
   }
   .bar {
     padding: 10px;
   }
-  nav {
+  .guide-nav {
     flex-wrap: wrap;
     gap: 12px 16px;
     font-size: 13px;
@@ -285,7 +285,8 @@ strong {
   }
 }
 @media print {
-  nav,
+  .guide-nav,
+  .site-header,
   #canvasWrap {
     display: none;
   }
@@ -335,13 +336,13 @@ strong {
 html {
   scroll-padding-top: 16px;
 }
-nav {
+.guide-nav {
   flex-wrap: wrap;
 }
-nav a:hover {
+.guide-nav a:hover {
   text-decoration: underline;
 }
-.brand {
+.guide-brand {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -350,7 +351,7 @@ nav a:hover {
   font-weight: 800;
   color: var(--ink);
 }
-.brand svg {
+.guide-brand svg {
   color: var(--heat);
 }
 .choices figcaption {
@@ -415,10 +416,10 @@ a:focus-visible {
   object-fit: cover;
 }
 @media (max-width: 720px) {
-  .brand {
+  .guide-brand {
     flex-basis: 100%;
   }
-  .brand svg {
+  .guide-brand svg {
     width: 34px;
   }
   .choices figcaption {
@@ -435,7 +436,7 @@ a:focus-visible {
   .choices {
     margin-bottom: 14px;
   }
-  nav {
+  .guide-nav {
     justify-content: space-between;
     gap: 12px 5px;
   }
@@ -448,10 +449,10 @@ a:focus-visible {
   .action {
     padding: 11px 13px;
   }
-  header {
+  main header {
     margin-bottom: 19px;
   }
-  header p {
+  main header p {
     font-size: 16px;
   }
   .sliders {
@@ -470,7 +471,7 @@ a:focus-visible {
   }
 }
 @media (max-width: 380px) {
-  nav {
+  .guide-nav {
     font-size: 12px;
   }
   .sliders {
@@ -487,7 +488,7 @@ a:focus-visible {
     display: block !important;
   }
   .actions,
-  nav {
+  .guide-nav {
     display: none;
   }
   .bed,
@@ -499,7 +500,7 @@ a:focus-visible {
   .choices a span {
     display: none;
   }
-  header {
+  main header {
     margin-top: 0;
   }
   h1 {

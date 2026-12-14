@@ -1,6 +1,6 @@
 # Print the PROMISE rover · 1:12 FDM
 
-**[Print the fit plate first](00-Fit-tests.3mf)** · [Common parts](Common/) · [Illustrated guide](https://pastord.github.io/promise-rover-models/#fdm) · [Download a preview](https://github.com/PastorD/promise-rover-models/actions/workflows/printing-pages.yml)
+**[Print the fit plate first](00-Fit-tests.3mf)** · [Common parts](Common/) · [Illustrated guide](https://pastord.github.io/promise-rover-models/printing/#fdm) · [Download a preview](https://github.com/PastorD/promise-rover-models/actions/workflows/pages.yml)
 
 In the downloaded kit, open **Guide.html** for the interactive assembly and color list.
 

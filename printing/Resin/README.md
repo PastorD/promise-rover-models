@@ -1,6 +1,6 @@
 # PROMISE resin model
 
-[Resin guide and STL downloads](https://pastord.github.io/promise-rover-models/#resin) · [Repaired 1:30 GLB in meters](PROMISE-1-30-repaired.glb.zip) · [Mesh checks](Checks/meshes.txt) · [Layer checks](Checks/layers.txt)
+[Resin guide and STL downloads](https://pastord.github.io/promise-rover-models/printing/#resin) · [Repaired 1:30 GLB in meters](PROMISE-1-30-repaired.glb.zip) · [Mesh checks](Checks/meshes.txt) · [Layer checks](Checks/layers.txt)
 
 The model is a single rigid piece. Thin wires and detached fragments were removed or integrated. Reinforced wheel spokes, hubs and the camera housing replace fragile details. Gaps around the suspension and between spokes are intentional.
 
@@ -8,10 +8,10 @@ The model is a single rigid piece. Thin wires and detached fragments were remove
 
 | File | Bounds in mm | Volume | When to use |
 | --- | --- | --- | --- |
-| [1:30 supported](https://pastord.github.io/promise-rover-models/Resin/PROMISE-1-30-supported.stl) | 125.16 × 69.92 × 125.06 | 89.5 mL | First choice for the Phrozen Sonic Mini 8K. Raft and supports included. |
-| [1:30 angled](https://pastord.github.io/promise-rover-models/Resin/PROMISE-1-30-angled.stl) | 121.24 × 68.09 × 118.06 | 64.2 mL | Add your own supports. |
-| [1:32 angled](https://pastord.github.io/promise-rover-models/Resin/PROMISE-1-32-angled.stl) | 113.67 × 66.58 × 110.48 | 52.9 mL | More space for your own raft and supports. |
-| [1:30 level](https://pastord.github.io/promise-rover-models/Resin/PROMISE-1-30-level.stl) | 100.54 × 90.67 × 67.67 | 64.2 mL | Editing or display. Rotate before slicing. |
+| [1:30 supported](https://pastord.github.io/promise-rover-models/printing/Resin/PROMISE-1-30-supported.stl) | 125.16 × 69.92 × 125.06 | 89.5 mL | First choice for the Phrozen Sonic Mini 8K. Raft and supports included. |
+| [1:30 angled](https://pastord.github.io/promise-rover-models/printing/Resin/PROMISE-1-30-angled.stl) | 121.24 × 68.09 × 118.06 | 64.2 mL | Add your own supports. |
+| [1:32 angled](https://pastord.github.io/promise-rover-models/printing/Resin/PROMISE-1-32-angled.stl) | 113.67 × 66.58 × 110.48 | 52.9 mL | More space for your own raft and supports. |
+| [1:30 level](https://pastord.github.io/promise-rover-models/printing/Resin/PROMISE-1-30-level.stl) | 100.54 × 90.67 × 67.67 | 64.2 mL | Editing or display. Rotate before slicing. |
 
 For an unpublished branch or an offline build, run `python3 printing/build.py` from the repository root. The STL files appear in `.build-printing/Resin/`. The compressed binary PLY files in [meshes](meshes/) preserve the millimeter coordinates, triangle order and winding. The exporter recomputes the normals. The GLB uses Y up and meters.
 
