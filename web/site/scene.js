@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { canvasRenderer } from './canvas.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -26,19 +27,26 @@ function compass(camera) {
 }
 
 export function viewport() {
-  const renderer = new T.WebGLRenderer({canvas: $('scene'), antialias: true, alpha: true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-  const scene = new T.Scene();
-  renderer.toneMapping = T.NeutralToneMapping;
-  const pmrem = new T.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, .04).texture;
-  scene.environmentIntensity = .5;
-  room.dispose();
-  pmrem.dispose();
+  const canvas = $('scene'), scene = new T.Scene();
+  const context = canvas.getContext('webgl2', {antialias: true, alpha: true});
+  const renderer = context
+    ? new T.WebGLRenderer({canvas, context, antialias: true, alpha: true})
+    : canvasRenderer(canvas, axes, colors);
+  if (context) {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.toneMapping = T.NeutralToneMapping;
+    const pmrem = new T.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(room, .04).texture;
+    scene.environmentIntensity = .5;
+    room.dispose();
+    pmrem.dispose();
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+  }
   const camera = new T.PerspectiveCamera(39, 1, .015, 180);
   camera.up.set(0, 0, 1);
-  const controls = new OrbitControls(camera, renderer.domElement);
+  const controls = new OrbitControls(camera, canvas);
   controls.minDistance = .18;
   controls.maxDistance = 26;
   // A half-metre ground grid. Fade at grazing angles to keep the horizon clear.
@@ -64,8 +72,6 @@ export function viewport() {
   const rim = new T.DirectionalLight(0xbadaff, 1.35);
   rim.position.set(-3, 4, 3);
   scene.add(grid, sky, sun, sun.target, rim);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-3, right:3, top:3, bottom:-3, near:.5, far:16});
@@ -140,7 +146,8 @@ export function viewport() {
   function draw() {
     if (!dirty) return;
     dirty = false;
-    renderer.render(scene, camera);
+    if (context) renderer.render(scene, camera);
+    else renderer.render(scene, camera, grid, markers, origin);
     compass(camera);
     const placed = [];
     for (const {triad, label} of markers) {
@@ -181,5 +188,5 @@ export function viewport() {
     scene.add(object);
     redraw();
   }
-  return {show, frame, redraw, draw, track};
+  return {show, frame, redraw, draw, track, lite: !context};
 }

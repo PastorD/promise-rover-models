@@ -15,6 +15,8 @@ Open [localhost:8000](http://localhost:8000/). Set `CHROME` to a Chromium execut
 
 Rebuild after editing the xacro, an included URDF, geometry, MJCF, drive adapter or README. The URDF link tree drives the explorer. The WebAssembly simulator still takes its dynamics from the MJCF, so keep the joint names and axes in sync. Joint presets use the steering centers in `scripts/kinematics.py`. The displayed geometry uses Z-up metre-scale Collada triangles with normals and diffuse colors. The web copy uses meshopt compression with 16-bit positions. It does not change any source assets.
 
+If WebGL 2 is unavailable, the explorer, simulator and wheel clip use Canvas 2D to draw a lower-detail 3D model. The page loads only one mesh set. The camera, link tree, animation tracks and WebAssembly solver stay the same. Chrome tests cover both renderers, including a run with WebGL disabled.
+
 Set **Settings → Pages → Source** to **GitHub Actions**. The deploy job targets the protected `github-pages` environment on `main` and `feature/rover-explorer-ci`. To publish before merging, add the exact branch `feature/rover-explorer-ci` under **Settings → Environments → github-pages → Deployment branches and tags**. Keep the existing rules. Both branches publish to the same URL, so the most recent successful deployment is live. The explorer branch and pull requests also produce a `PROMISE-explorer` preview archive in Actions. Pull requests never deploy. Only the deploy job needs Pages and identity-token write access. All browser assets are served under the project path. GitHub Pages publishes one site per repository. If a separate publishing workflow is added later, combine its output into a subdirectory of this build before deploying.
 
 ## Attribution

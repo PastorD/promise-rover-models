@@ -1,0 +1,142 @@
+// Canvas 2D fallback for browsers without WebGL 2. Use the same Three.js scene,
+// camera and link transforms with the lower-detail meshes produced by gltfpack.
+import * as T from 'three';
+
+export function canvasRenderer(canvas, axes, colors) {
+  const ctx = canvas.getContext('2d');
+  let image, depth, width, height;
+  function setSize(w, h) {
+    const scale = Math.min(1.5, Math.sqrt(1600000 / (w*h)));
+    width = canvas.width = Math.max(1, Math.round(w*scale));
+    height = canvas.height = Math.max(1, Math.round(h*scale));
+    image = ctx.createImageData(width, height);
+    depth = new Float32Array(width * height);
+  }
+
+  // Interpolate depth and lighting in screen space. A depth buffer keeps
+  // overlapping suspension parts correct even as the camera or joints move.
+  function triangle(a, b, c, color) {
+    if (a.z < -1 || b.z < -1 || c.z < -1 || a.z > 1 || b.z > 1 || c.z > 1) return;
+    const left = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x)));
+    const right = Math.min(width - 1, Math.floor(Math.max(a.x, b.x, c.x)));
+    const top = Math.max(0, Math.ceil(Math.min(a.y, b.y, c.y)));
+    const bottom = Math.min(height - 1, Math.floor(Math.max(a.y, b.y, c.y)));
+    if (left > right || top > bottom) return;
+    const bx = b.x-a.x, by = b.y-a.y, cx = c.x-a.x, cy = c.y-a.y;
+    const det = bx*cy - by*cx;
+    if (Math.abs(det) < .001) return;
+    const pixels = image.data;
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const u = ((x-a.x)*cy - (y-a.y)*cx) / det;
+        const v = ((y-a.y)*bx - (x-a.x)*by) / det;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const w = 1 - u - v, offset = y*width + x;
+        const z = a.z*w + b.z*u + c.z*v;
+        if (z >= depth[offset]) continue;
+        depth[offset] = z;
+        const light = 255 * (a.light*w + b.light*u + c.light*v);
+        pixels[offset*4] = color.r*light;
+        pixels[offset*4+1] = color.g*light;
+        pixels[offset*4+2] = color.b*light;
+        pixels[offset*4+3] = 255;
+      }
+    }
+  }
+
+  const projection = new T.Matrix4(), mvp = new T.Matrix4(), normals = new T.Matrix3();
+  const sun = new T.Vector3(4, -3, 6).normalize(), normal = new T.Vector3();
+  const color = new T.Color(), points = [];
+  function screen(p, matrix) {
+    p.applyMatrix4(matrix);
+    p.x = (1 + p.x) * width/2 - .5;
+    p.y = (1 - p.y) * height/2 - .5;
+    return p;
+  }
+
+  function drawMesh(mesh) {
+    if (!mesh.isMesh || !mesh.material.isMeshStandardMaterial) return;
+    const {attributes, index} = mesh.geometry;
+    const count = attributes.position.count;
+    mvp.multiplyMatrices(projection, mesh.matrixWorld);
+    normals.getNormalMatrix(mesh.matrixWorld);
+    color.copyLinearToSRGB(mesh.material.color);
+    for (let i = 0; i < count; i++) {
+      const p = points[i] ??= new T.Vector3();
+      screen(p.fromBufferAttribute(attributes.position, i), mvp);
+      normal.fromBufferAttribute(attributes.normal, i).applyNormalMatrix(normals);
+      p.light = .57 + .17*normal.z + .49*Math.max(0, normal.dot(sun));
+    }
+    for (let i = 0; i < (index?.count ?? count); i += 3) {
+      const a = index ? index.getX(i) : i;
+      const b = index ? index.getX(i+1) : i+1;
+      const c = index ? index.getX(i+2) : i+2;
+      triangle(points[a], points[b], points[c], color);
+    }
+  }
+
+  function segment(a, b, arrow = false) {
+    if (Math.abs(a.z) > 1 || Math.abs(b.z) > 1) return;
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    if (!arrow) return;
+    const angle = Math.atan2(b.y-a.y, b.x-a.x);
+    for (const d of [angle-.42, angle+.42]) {
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - 8*Math.cos(d), b.y - 8*Math.sin(d));
+    }
+  }
+
+  function render(scene, camera, grid, markers, origin) {
+    scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    image.data.fill(0);
+    depth.fill(Infinity);
+    scene.traverseVisible(drawMesh);
+    ctx.putImageData(image, 0, 0);
+
+    const ground = (x, y) => screen(new T.Vector3(x, y, 0), projection);
+    ctx.globalCompositeOperation = 'destination-over';
+    const center = ground(origin.x, origin.y);
+    const radius = height / camera.position.distanceTo(origin) * 2.6;
+    if (Math.abs(center.z) < 1 && camera.position.z > 0) {
+      ctx.save();
+      ctx.translate(center.x, center.y);
+      ctx.scale(1, Math.max(.1, Math.abs(camera.getWorldDirection(normal).z)));
+      const shadow = ctx.createRadialGradient(0,0,0,0,0,radius);
+      shadow.addColorStop(0, '#000a');
+      shadow.addColorStop(1, '#0000');
+      ctx.fillStyle = shadow;
+      ctx.fillRect(-radius, -radius, 2*radius, 2*radius);
+      ctx.restore();
+    }
+    if (grid.visible) {
+      const x = Math.round(origin.x), y = Math.round(origin.y);
+      ctx.strokeStyle = '#9fb9d327';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let i = -10; i <= 10; i += .5) {
+        for (let j = -10; j < 10; j++) {
+          segment(ground(x+i, y+j), ground(x+i, y+j+1));
+          segment(ground(x+j, y+i), ground(x+j+1, y+i));
+        }
+      }
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineWidth = 2;
+    for (const {triad} of markers) {
+      if (!triad.visible) continue;
+      mvp.multiplyMatrices(projection, triad.matrixWorld);
+      const start = screen(new T.Vector3(), mvp);
+      axes.forEach((axis, i) => {
+        ctx.strokeStyle = colors[i];
+        ctx.beginPath();
+        segment(start, screen(axis.clone().multiplyScalar(.28), mvp), true);
+        ctx.stroke();
+      });
+    }
+  }
+  return {setSize, render};
+}

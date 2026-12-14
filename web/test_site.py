@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".build-pages"
 
 
-def smoke(page, url):
+def smoke(page, url, cpu):
     # SwiftShader can take longer than Playwright’s default timeout to drain
     # outstanding frames when navigating away from the full-resolution GLB.
     page.set_default_timeout(90000)
@@ -27,6 +27,17 @@ def smoke(page, url):
     def ready():
         expect(locator("#loading")).to_be_hidden(timeout=60000)
         assert not errors, errors
+        assert ("CPU view" in locator("#stats").inner_text()) == cpu
+        if cpu:
+            # Opaque pixels belong to the rover. A blank canvas with a translucent
+            # shadow or grid alone must not pass, even if the controls all work.
+            page.wait_for_function("""() => {
+                const canvas = document.getElementById('scene');
+                const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+                let count = 0;
+                for (let i=3; i<pixels.length; i+=4) if (pixels[i] === 255) count++;
+                return count > 10000;
+            }""", timeout=10000)
 
     page.goto(url)
     ready()
@@ -36,7 +47,8 @@ def smoke(page, url):
     assert locator("#links input").count() == len(urdf.findall("link"))
     results = ROOT / ".build-results"
     results.mkdir(exist_ok=True)
-    page.screenshot(path=results / "explorer.png")
+    prefix = "cpu-" if cpu else ""
+    page.screenshot(path=results / (prefix + "explorer.png"))
     before = locator("#scene").screenshot()
 
     def value(joint):
@@ -72,7 +84,7 @@ def smoke(page, url):
     page.set_viewport_size({"width": 390, "height": 844})
     locator("#joint-tab").click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.screenshot(path=results / "mobile.png")
+    page.screenshot(path=results / (prefix + "mobile.png"))
     page.set_viewport_size({"width": 1280, "height": 800})
 
     locator("nav [data-view=mujoco]").click()
@@ -107,10 +119,15 @@ if __name__ == "__main__":
         handler = partial(SimpleHTTPRequestHandler, directory=tmp)
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch(executable_path=os.getenv("CHROME") or shutil.which("google-chrome"),
-                                     args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         try:
-            smoke(browser.new_page(), f"http://127.0.0.1:{server.server_port}/promise-rover-models/")
+            for cpu in [True, False]:
+                args = ["--disable-webgl"] if cpu else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+                print("Testing", "Canvas 2D" if cpu else "WebGL 2", flush=True)
+                browser = pw.chromium.launch(executable_path=os.getenv("CHROME") or shutil.which("google-chrome"),
+                                             args=args)
+                try:
+                    smoke(browser.new_page(), f"http://127.0.0.1:{server.server_port}/promise-rover-models/", cpu)
+                finally:
+                    browser.close()
         finally:
-            browser.close()
             server.shutdown()

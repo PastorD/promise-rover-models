@@ -197,7 +197,7 @@ async function simulation(scene, {base, joints, presets:poses}) {
 }
 
 async function animation(scene) {
-  const {scene:object, animations} = await glb('wheels.glb');
+  const {scene:object, animations} = await glb('wheels.glb', scene.lite);
   object.rotation.x = Math.PI / 2;
   const mixer = new T.AnimationMixer(object);
   const clip = animations[0];
@@ -241,7 +241,7 @@ async function start() {
   }
   if (mode === 'clip') step = await animation(scene);
   else {
-    const rover = await robot();
+    const rover = await robot(scene.lite);
     scene.show(rover.base);
     $('stats').textContent = rover.joints.size + ' joints · ' + rover.links.size + ' frames';
     if (mode === 'mujoco') {
@@ -249,6 +249,7 @@ async function start() {
       step = await simulation(scene, rover);
     } else explorer(scene, rover);
   }
+  if (scene.lite) $('stats').textContent += ' · CPU view';
   $(mode).hidden = false;
   $('loading').hidden = true;
   let last = performance.now();

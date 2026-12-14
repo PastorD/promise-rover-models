@@ -12,6 +12,8 @@ All visible rover geometry is NASA's public PROMISE model (`promise-rover-draco-
 
 [Explore the xacro](https://pastord.github.io/promise-rover-models/) · [Drive in MuJoCo](https://pastord.github.io/promise-rover-models/?view=mujoco) · [Play the GLB](https://pastord.github.io/promise-rover-models/?view=clip) · [Rendered README](https://pastord.github.io/promise-rover-models/readme.html)
 
+When WebGL 2 is unavailable, the viewer switches automatically to **CPU view**. It shows simpler meshes with the same joint controls, frames and MuJoCo physics.
+
 Drag to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. Choose **Joints** to drag a slider or enter an angle in degrees. The rockers follow the URDF mimic constraint. **Frames** shows all axes or any subset, including the optical and lidar frames. X is red, Y green, Z blue.
 
 **Default** restores the zero pose. Left and right 30° and 45° specify the inside front wheel. The other wheels follow the same turn center using [the drive adapter](scripts/kinematics.py). **In place** points the corners tangent to a turn about the base origin. In MuJoCo, change the speed sign to reverse direction. In-place speed is in rad/s.

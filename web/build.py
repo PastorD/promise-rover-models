@@ -49,9 +49,11 @@ def expand():
 
 def pack(source, name):
     # Preserve named link pivots even when two neighboring pieces share a material.
-    subprocess.run([MODULES / ".bin/gltfpack", "-i", source, "-o", OUT / name,
-                    "-cc", "-ce", "ext", "-kn", "-vp", "16", "-vn", "12"], check=True)
-    print(name, (OUT / name).stat().st_size, "bytes", flush=True)
+    # Use the same pivots and animation for browsers without WebGL 2.
+    for file, options in [(name, []), ("lite-" + name, ["-sp", "-si", "0.12", "-se", "0.01"])]:
+        subprocess.run([MODULES / ".bin/gltfpack", "-i", source, "-o", OUT / file,
+                        "-cc", "-ce", "ext", "-kn", "-vp", "16", "-vn", "12", *options], check=True)
+        print(file, (OUT / file).stat().st_size, "bytes", flush=True)
 
 
 def geometry(robot):
@@ -212,6 +214,9 @@ def main():
     manifest["revision"] = revision
     (OUT / "model.json").write_text(json.dumps(manifest))
     (OUT / "version.txt").write_text(revision)
+    # Keep an open tab from combining a new entry point with cached local modules.
+    for module in OUT.glob("*.js"):
+        module.write_text(re.sub(r"from '(\./[\w-]+\.js)'", rf"from '\1?v={revision}'", module.read_text()))
     body, toc = readme()
     header = (WEB / "header.html").read_text()
     for page in OUT.glob("*.html"):

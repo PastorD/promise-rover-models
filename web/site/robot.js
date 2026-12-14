@@ -11,7 +11,8 @@ export async function read(path) {
   return response.text();
 }
 
-export function glb(path) {
+export function glb(path, lite) {
+  if (lite) path = 'lite-' + path;
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(asset(path), event => {
     if (event.lengthComputable) {
       document.querySelector('#loading').textContent =
@@ -58,8 +59,8 @@ function visual(xml, meshes, parts) {
   return group;
 }
 
-export async function robot() {
-  const [xml, json, parts] = await Promise.all([read('promise.urdf'), read('model.json'), glb('parts.glb')]);
+export async function robot(lite) {
+  const [xml, json, parts] = await Promise.all([read('promise.urdf'), read('model.json'), glb('parts.glb', lite)]);
   const {meshes, presets, revision} = JSON.parse(json);
   if (revision !== version) throw new Error('The model was updated. Please refresh.');
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
