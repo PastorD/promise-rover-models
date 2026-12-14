@@ -19,6 +19,8 @@ jobs:
           persist-credentials: false
           lfs: true
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          cache-suffix: ${{ github.job }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
@@ -50,7 +52,7 @@ jobs:
           include-hidden-files: true
           retention-days: 14
       - name: Package for Pages
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: .build-pages/
@@ -58,9 +60,8 @@ jobs:
   deploy:
     name: Publish to GitHub Pages
     needs: build
-    if: >-
-      github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/rover-explorer-ci')
+    # The protected github-pages environment accepts the publishing branch only.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       pages: write

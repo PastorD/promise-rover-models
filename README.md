@@ -36,7 +36,7 @@ docker run --rm --shm-size=1g -v "$PWD:/repo:ro" -v "$PWD/.build-gazebo:/results
   ros:jazzy-ros-base bash /repo/ci/gazebo.sh
 ```
 
-[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests each preset in WebAssembly and the site in headless Chrome. Pull requests get a downloadable preview. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
+[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests each preset in WebAssembly and the site in headless Chrome. The explorer branch and pull requests get a downloadable preview. Pushes to `main` publish to GitHub Pages. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
 
 ## Files
 
@@ -112,13 +112,15 @@ The screenshot is taken at base x = 3.0 m, on the incline, pitched 3° nose up. 
 
 ## Run in Newton on lunar regolith
 
-[`newton_sim/`](newton_sim/) drives the rover 4 m over about 1.1 million particles of granular lunar regolith in NVIDIA Newton 1.8.0. The soil and the rover are coupled both ways, and the same cameras and OS1 lidar as in Gazebo are rendered. It needs an NVIDIA GPU with at least 4 GB of memory.
+[`newton_sim/`](newton_sim/) drives the rover 4 m over about 1.1 million particles of granular lunar regolith in NVIDIA Newton 1.8.0. The soil and the rover are coupled both ways, and the same cameras and OS1 lidar as in Gazebo are rendered. The regolith run needs an NVIDIA GPU with at least 4 GB of memory.
 
 ```bash
 cd newton_sim
 uv sync
 uv run drive.py                 # regolith, interactive viewer
 uv run drive.py --flat-ground   # rigid ground with the ramp and block
+# CI smoke test without CUDA, from the same directory
+uv run --locked drive.py --flat-ground --no-sensors --viewer null --device cpu --distance 0.20 --test
 ```
 
 ![Newton: the rover after 1.6 m on the regolith bed, with wheel tracks behind it](newton_sim/docs/regolith_drive.png)

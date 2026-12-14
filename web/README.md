@@ -15,7 +15,7 @@ Open [localhost:8000](http://localhost:8000/). Set `CHROME` to a Chromium execut
 
 Rebuild after editing the xacro, an included URDF, geometry, MJCF, drive adapter or README. The URDF link tree drives the explorer. The WebAssembly simulator still takes its dynamics from the MJCF, so keep the joint names and axes in sync. Joint presets use the steering centers in `scripts/kinematics.py`. The displayed geometry uses Z-up metre-scale Collada triangles with normals and diffuse colors. The web copy uses meshopt compression with 16-bit positions. It does not change any source assets.
 
-The GitHub Pages source is **GitHub Actions**. Only the deploy job needs Pages and identity-token write access. All browser assets are served under the project path. GitHub Pages publishes one site per repository. If a separate publishing workflow is added later, combine its output into a subdirectory of this build before deploying.
+Set **Settings → Pages → Source** to **GitHub Actions**. The protected environment publishes from `main`. The explorer branch and pull requests produce a `PROMISE-explorer` preview archive in Actions instead. Only the deploy job needs Pages and identity-token write access. All browser assets are served under the project path. GitHub Pages publishes one site per repository. If a separate publishing workflow is added later, combine its output into a subdirectory of this build before deploying.
 
 ## Attribution
 

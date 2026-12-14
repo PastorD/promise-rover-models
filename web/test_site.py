@@ -15,6 +15,9 @@ OUT = ROOT / ".build-pages"
 
 
 def smoke(page, url):
+    # SwiftShader can take longer than Playwright’s default timeout to drain
+    # outstanding frames when navigating away from the full-resolution GLB.
+    page.set_default_timeout(90000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
@@ -84,6 +87,8 @@ def smoke(page, url):
     ready()
     locator("#play").click()
     page.wait_for_function("document.querySelector('#scrub').valueAsNumber > 0")
+    locator("#scrub").fill("2.5")
+    expect(locator("#elapsed")).to_have_text("2.50 / 8.00 s")
     locator("#rewind").click()
     expect(locator("#scrub")).to_have_value("0")
     locator("nav [data-view=docs]").click()

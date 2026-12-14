@@ -44,6 +44,8 @@ jobs:
           persist-credentials: false
           lfs: true
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          cache-suffix: ${{ github.job }}
       - name: Install Mesa for offscreen EGL rendering
         run: |
           sudo apt-get update
@@ -81,6 +83,8 @@ jobs:
           persist-credentials: false
           lfs: true
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          cache-suffix: ${{ github.job }}
       - name: Open the Blender scene and ray-test the lidar aperture
         run: |
           uv venv .build-bpy --python 3.11
