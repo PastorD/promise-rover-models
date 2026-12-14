@@ -52,7 +52,9 @@ jobs:
           include-hidden-files: true
           retention-days: 14
       - name: Package for Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: >-
+          github.event_name != 'pull_request' &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/rover-explorer-ci')
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: .build-pages/
@@ -60,8 +62,9 @@ jobs:
   deploy:
     name: Publish to GitHub Pages
     needs: build
-    # The protected github-pages environment accepts the publishing branch only.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/rover-explorer-ci')
     runs-on: ubuntu-24.04
     permissions:
       pages: write

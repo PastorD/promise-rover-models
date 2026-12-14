@@ -36,7 +36,7 @@ docker run --rm --shm-size=1g -v "$PWD:/repo:ro" -v "$PWD/.build-gazebo:/results
   ros:jazzy-ros-base bash /repo/ci/gazebo.sh
 ```
 
-[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests each preset in WebAssembly and the site in headless Chrome. The explorer branch and pull requests get a downloadable preview. Pushes to `main` publish to GitHub Pages. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
+[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests each preset in WebAssembly and the site in headless Chrome. The explorer branch and pull requests get a downloadable preview. Pushes to `main` and `feature/rover-explorer-ci` request publication through the protected `github-pages` environment. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
 
 ## Files
 
