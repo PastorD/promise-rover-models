@@ -30,6 +30,7 @@ SHA = os.getenv("GITHUB_SHA") or subprocess.check_output(
 REPO = "https://github.com/" + os.getenv("GITHUB_REPOSITORY", "PastorD/promise-rover-models")
 sys.path.insert(0, str(ROOT / "scripts"))
 from kinematics import CENTERS, STEER_ORDER, WHEEL_ORDER, wheel_commands
+from sensor_rays import head_visibility, ray_directions
 
 
 def expand():
@@ -109,9 +110,17 @@ def presets():
             x, y = CENTERS["front_left" if angle > 0 else "front_right"]
             yaw = speed / (y + x / math.tan(math.radians(angle)))
         wheels, steer = wheel_commands(speed, yaw)
-        poses.append(dict(label=label, steering=dict(zip(STEER_ORDER, steer)),
+        poses.append(dict(label=label, angle=angle, steering=dict(zip(STEER_ORDER, steer)),
                           wheels=dict(zip(WHEEL_ORDER, wheels))))
     return poses
+
+
+def lidar():
+    """Use the same optical grid and enclosure aperture as the native OS1 scanner."""
+    config = json.loads((ROOT / "data/os1_rev8_profile.json").read_text())
+    rays = ray_directions(config)[head_visibility(config)]
+    rays.astype("<f4").tofile(OUT / "os1.bin")
+    return {key: config[key] for key in ("frame", "rate_hz", "min_range_m", "max_range_m")}
 
 
 def physics():
@@ -129,7 +138,25 @@ def physics():
     # The 131072-value user sensor is filled only by the separate Python scanner.
     for user in root.findall("sensor/user[@name='os1_ranges']"):
         root.find("sensor").remove(user)
+    # The leading tire meets the incline just before its center crosses the toe.
+    # Account for tire radius to start climbing after 2 m of straight travel.
+    world = root.find("worldbody")
+    base = world.find("body[@name='base_link']")
+    rocker = base.find("body[@name='rocker_left']")
+    steer = rocker.find("body[@name='front_left_steer']")
+    wheel = steer.find("body[@name='front_left_wheel']")
+    radius = float(wheel.find("geom[@type='cylinder']").get("size").split()[0])
+    front = sum(float(body.get("pos").split()[0]) for body in (base, rocker, steer, wheel))
+    length, deck, height = 1.1, .8, .12
+    start = front + 2.0 + radius * math.tan(math.atan2(height, length) / 2)
+    top = start + length
+    profile = [(start, 0), (top, height), (top + deck, height), (top + deck + length, 0)]
+    sides = [.60, 1.65]  # Positive Y spans the three left tires only.
+    vertices = [str(v) for y in sides for x, z in profile for v in (x, y, z)]
+    ET.SubElement(asset, "mesh", name="left_ramp", vertex=" ".join(vertices))
+    ET.SubElement(world, "geom", name="left_ramp", type="mesh", mesh="left_ramp")
     tree.write(OUT / "dynamics.xml", encoding="utf-8")
+    return dict(profile=profile, sides=sides)
 
 
 def dependencies():
@@ -207,8 +234,7 @@ def main():
     shutil.copytree(WEB / "site", OUT)
     dependencies()
     robot = expand()
-    manifest = dict(meshes=geometry(robot), presets=presets())
-    physics()
+    manifest = dict(meshes=geometry(robot), presets=presets(), ramp=physics(), lidar=lidar())
     pack(ROOT / "glb/promise.glb", "wheels.glb")
     revision = hashlib.sha256((OUT / "promise.urdf").read_bytes() + SHA.encode()).hexdigest()[:12]
     manifest["revision"] = revision

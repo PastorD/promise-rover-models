@@ -1,7 +1,9 @@
 import * as T from 'three';
 import { createDrive } from './drive.js';
 import { viewport } from './scene.js';
-import { glb, read, robot } from './robot.js';
+import { addCourse } from './course.js';
+import { driveKeys } from './controls.js';
+import { asset, glb, read, robot } from './robot.js';
 
 const $ = id => document.getElementById(id);
 const mode = ['mujoco', 'clip'].find(name => new URLSearchParams(location.search).get('view') === name) ?? 'explore';
@@ -137,31 +139,80 @@ function explorer(scene, {joints, links, presets:poses}) {
   $('reset').click();
 }
 
-async function simulation(scene, {base, joints, presets:poses}) {
+async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
   $('loading').textContent = 'Starting MuJoCo WebAssembly…';
-  const [{default: load}, xml] = await Promise.all([import('./vendor/mujoco.js'), read('dynamics.xml')]);
+  const [{default: load}, xml, response] = await Promise.all([
+    import('./vendor/mujoco.js'), read('dynamics.xml'), fetch(asset('os1.bin'))
+  ]);
+  if (!response.ok) throw new Error('OS1 directions · HTTP ' + response.status);
+  const rays = new Float32Array(await response.arrayBuffer());
   // The single-thread build works on Pages without cross-origin isolation headers.
   const drive = createDrive(await load(), xml);
   const {data, dt} = drive;
   const qpos = [...joints.values()].map(j => [j, drive.address(j.name)]);
-  let turning;
-  function change(pose) {
-    drive.setPose(pose);
-    turning = pose.wheels.middle_left * pose.wheels.middle_right < 0;
-    $('speed').oninput();
+  const scanner = drive.scanner(lidar, rays);
+  const cloud = addCourse(scene, ramp, rays.length / 3);
+  window.addEventListener('pagehide', e => { if (!e.persisted) scanner.dispose(); });
+  function scan(force = false) {
+    if (!$('lidar').checked) return;
+    const returns = scanner.update(force);
+    if (!returns) return;
+    cloud(returns);
+    $('returns').textContent = returns.size.toLocaleString('en-US') + ' hits';
   }
-  presets(poses, change);
-  $('speed').oninput = () => {
-    $('rate').textContent = Number($('speed').value).toFixed(2) + (turning ? ' rad/s' : ' m/s');
+  $('lidar').onchange = () => {
+    if ($('lidar').checked) scan(true);
+    else {
+      cloud(null);
+      $('returns').textContent = 'Off';
+    }
   };
-  change(poses[0]);
-  $('gravity').onchange = () => drive.setGravity(Number($('gravity').value));
-  let running = false, accumulator = 0;
-  function toggle(value) {
-    running = value;
+
+  let running = false, accumulator = 0, manual = null, brakeUntil = null;
+  let pose, limit;
+  const byAngle = new Map(poses.map(p => [p.angle, p]));
+  const select = presets(poses, p => {
+    clearKeys();
+    manual = brakeUntil = null;
+    choose(p);
+  });
+  function target() {
+    if (brakeUntil !== null) return 0;
+    const speed = $('speed').valueAsNumber;
+    return manual ? manual.direction * Math.abs(speed) : speed;
+  }
+  function refresh() {
+    const speed = T.MathUtils.clamp(target(), -limit, limit);
+    $('rate').textContent = speed.toFixed(2) + (pose.angle === null ? ' rad/s' : ' m/s');
+    $('command').textContent = manual?.label ?? (brakeUntil !== null ? 'Braking' : running ? 'Cruise' : 'Ready');
     $('run').textContent = running ? 'Pause' : 'Run simulation';
   }
-  function display() {
+  function choose(p) {
+    pose = p;
+    limit = drive.setPose(p);
+    select(p);
+    refresh();
+  }
+  function pause(reset = false) {
+    clearKeys();
+    running = false;
+    if (reset || manual || brakeUntil !== null) {
+      manual = brakeUntil = null;
+      choose(poses[0]);
+    } else refresh();
+  }
+  const clearKeys = driveKeys($('keys'), command => {
+    manual = command;
+    running = true;
+    // Let the servos center and the wheels brake before pausing the solver.
+    brakeUntil = command ? null : data.time + .75;
+    choose(command ? byAngle.get(command.angle) : poses[0]);
+  }, () => pause());
+  $('speed').oninput = refresh;
+  // Return arrow keys to driving after dragging the slider with a pointer.
+  $('speed').onpointerup = () => $('speed').blur();
+  $('gravity').onchange = () => drive.setGravity(Number($('gravity').value));
+  function display(force = false) {
     const q = data.qpos;
     if (!q.every(Number.isFinite)) throw new Error('MuJoCo returned a non-finite state');
     base.position.fromArray(q);
@@ -170,29 +221,37 @@ async function simulation(scene, {base, joints, presets:poses}) {
     scene.track(q[0], q[1], $('follow').checked);
     $('clock').textContent = data.time.toFixed(2) + ' s';
     $('position').textContent = q[0].toFixed(3) + ' / ' + q[1].toFixed(3);
-    const yaw = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX').z;
-    $('heading').textContent = T.MathUtils.radToDeg(yaw).toFixed(1) + '°';
+    const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
+    $('heading').textContent = T.MathUtils.radToDeg(euler.z).toFixed(1) + '°';
+    $('roll').textContent = T.MathUtils.radToDeg(euler.x).toFixed(1) + '°';
+    $('stats').textContent = 'X ' + q[0].toFixed(2) + ' m · Roll ' + $('roll').textContent +
+      (scene.lite ? ' · CPU view' : '');
     $('contacts').textContent = data.ncon;
+    scan(force);
   }
-  $('run').onclick = () => toggle(!running);
+  $('run').onclick = () => {
+    if (running) pause();
+    else { running = true; refresh(); }
+  };
   $('follow').onchange = () => { if ($('follow').checked) $('home').click(); };
   $('restart').onclick = () => {
-    toggle(false);
+    pause(true);
     drive.reset();
     accumulator = 0;
-    display();
+    display(true);
     $('home').click();
   };
   $('restart').click();
   return elapsed => {
     if (!running) return;
     accumulator += elapsed;
-    const speed = Number($('speed').value);
+    const speed = target();
     while (accumulator >= dt) {
       drive.step(speed);
       accumulator -= dt;
     }
     display();
+    if (brakeUntil !== null && data.time >= brakeUntil) pause();
   };
 }
 
@@ -232,7 +291,7 @@ function failed(error) {
 }
 
 async function start() {
-  const scene = viewport();
+  const scene = viewport(mode === 'mujoco');
   let step;
   if (mode !== 'explore') {
     const file = mode === 'clip' ? 'glb/promise.glb' : 'mujoco/promise.xml';
@@ -244,12 +303,10 @@ async function start() {
     const rover = await robot(scene.lite);
     scene.show(rover.base);
     $('stats').textContent = rover.joints.size + ' joints · ' + rover.links.size + ' frames';
-    if (mode === 'mujoco') {
-      $('stats').textContent = 'WebAssembly · 12 actuators';
-      step = await simulation(scene, rover);
-    } else explorer(scene, rover);
+    if (mode === 'mujoco') step = await simulation(scene, rover);
+    else explorer(scene, rover);
   }
-  if (scene.lite) $('stats').textContent += ' · CPU view';
+  if (scene.lite && mode !== 'mujoco') $('stats').textContent += ' · CPU view';
   $(mode).hidden = false;
   $('loading').hidden = true;
   let last = performance.now();

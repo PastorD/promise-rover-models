@@ -63,11 +63,24 @@
       </section>
       <section id="mujoco" class="pad" hidden>
         <h2>MuJoCo <span>4.0</span></h2>
-        <p>Drive the floating-base rover on level ground with the MJCF actuators and suspension.</p>
+        <p class="course-note">Drive straight for 2 m to reach a 12 cm ramp under the left wheels.</p>
         <div class="playbar"><button id="run" class="primary">Run simulation</button><button id="restart">Reset</button></div>
-        <h3>Drive command</h3>
+        <div class="row"><h3>Hold to drive</h3><output id="command"></output></div>
+        <div id="keys" aria-label="Drive controls">
+          <button data-key="q" aria-label="Spin left"><kbd>Q</kbd> ↶</button>
+          <button data-key="w" aria-label="Drive forward"><kbd>W</kbd> ↑</button>
+          <button data-key="e" aria-label="Spin right"><kbd>E</kbd> ↷</button>
+          <button data-key="a" aria-label="Steer left"><kbd>A</kbd> ←</button>
+          <button data-key="s" aria-label="Drive backward"><kbd>S</kbd> ↓</button>
+          <button data-key="d" aria-label="Steer right"><kbd>D</kbd> →</button>
+        </div>
+        <p class="note">Arrows or WASD to drive and steer. Q / E to spin in place. Release to brake.</p>
+        <label class="field">Drive speed <output id="rate"></output><input id="speed" type="range" min="-1" max="1" value=".8" step=".05"></label>
+        <div class="row"><label class="check"><input type="checkbox" id="lidar" checked> OS1 point cloud</label><output id="returns"></output></div>
+        <div class="cloud-key"><span>Ground</span><span>Ramp</span></div>
+        <h3>Cruise presets</h3>
         <div class="presets"></div>
-        <label class="field">Drive speed <output id="rate"></output><input id="speed" type="range" min="-0.25" max=".25" value=".1" step=".01"></label>
+        <p class="note">Negative speed reverses a preset. Manual controls use the speed magnitude.</p>
         <label class="row">Gravity<select id="gravity"><option value="1.62">Moon · 1.62 m/s²</option><option value="9.81">Earth · 9.81 m/s²</option></select></label>
         <label class="check"><input type="checkbox" id="follow" checked> Follow rover</label>
         <h3>Live telemetry</h3>
@@ -75,9 +88,9 @@
           <dt>Simulated time</dt><dd id="clock"></dd>
           <dt>Position X / Y (m)</dt><dd id="position"></dd>
           <dt>Heading</dt><dd id="heading"></dd>
+          <dt>Body roll</dt><dd id="roll"></dd>
           <dt>Contacts</dt><dd id="contacts"></dd>
         </dl>
-        <p>Starts with a 2 s settle and 2 s speed ramp. The Python lidar and camera capture tools run locally.</p>
         <a href="readme.html#run-in-mujoco-40">MuJoCo instructions ↗</a>
       </section>
       <section id="clip" class="pad" hidden>

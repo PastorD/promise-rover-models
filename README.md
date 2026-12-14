@@ -16,12 +16,28 @@ When WebGL 2 is unavailable, the viewer switches automatically to **CPU view**. 
 
 Drag to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. Choose **Joints** to drag a slider or enter an angle in degrees. The rockers follow the URDF mimic constraint. **Frames** shows all axes or any subset, including the optical and lidar frames. X is red, Y green, Z blue.
 
-**Default** restores the zero pose. Left and right 30° and 45° specify the inside front wheel. The other wheels follow the same turn center using [the drive adapter](scripts/kinematics.py). **In place** points the corners tangent to a turn about the base origin. In MuJoCo, change the speed sign to reverse direction. In-place speed is in rad/s.
+**Default** restores the zero pose. Left and right 30° and 45° specify the inside front wheel. The other wheels follow the same turn center using [the drive adapter](scripts/kinematics.py). **In place** points the corners tangent to a turn about the base origin.
+
+### Drive the web rover
+
+Hold **W** or **↑** from reset. After about 2 m on flat ground, the left wheels climb a 12 cm ramp while the right wheels stay on the ground. Watch the roll readout in the viewport and orbit the camera to inspect the rocker-bogie suspension.
+
+| Hold these keys or the on-screen buttons | Command |
+|---|---|
+| W / ↑ or S / ↓ | Drive forward or reverse |
+| A / ← or D / → | Steer left or right with a 30° inside front angle. Combine with forward or reverse to drive a curve. |
+| Q or E | Spin left or right in place |
+
+Manual input starts the simulation. Release all controls to brake and recenter the wheels. For continuous driving, select a preset and press **Run simulation**. The default speed is 0.8 m/s and the straight-line maximum is 1.0 m/s. A negative speed reverses a cruise preset. Manual commands use the magnitude. In-place turns use rad/s. Turns automatically respect the model’s wheel speed limits.
+
+**OS1 point cloud** toggles live MuJoCo ray casts from the mast. Teal dots mark ground returns and yellow dots mark ramp returns. The counter includes all valid hits. The renderer draws every fourth hit for speed. Turn the cloud off to skip scanning on slower devices.
+
+### Browser support
 
 | Workflow | What runs in a static browser |
 |---|---|
 | Xacro / URDF | CI expands the Gazebo wrapper with its included URDF. The browser reads the resulting joint tree, limits, origins, axes, mimic rules and mesh references. Each build repacks the referenced Collada meshes. |
-| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The obstacle and sensor scripts below run locally. |
+| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The browser adds the left-wheel ramp and casts OS1 rays directly in WebAssembly. The Python demos below run locally. |
 | [GLB](https://threejs.org/docs/pages/GLTFLoader.html) | Play, pause and scrub the exported Blender clip. This is animation playback. |
 | [Gazebo](https://gazebosim.org/docs/latest/web_visualization/) | The web client needs a running simulator and WebSocket server. Use the Docker check below or the ROS launch instructions. |
 | [Newton](https://newton-physics.github.io/newton/latest/guide/installation.html) | The regolith run uses native Warp and CUDA. The rigid-ground fallback runs locally on CPU using MuJoCo C. |
@@ -38,7 +54,7 @@ docker run --rm --shm-size=1g -v "$PWD:/repo:ro" -v "$PWD/.build-gazebo:/results
   ros:jazzy-ros-base bash /repo/ci/gazebo.sh
 ```
 
-[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests each preset in WebAssembly and the site in headless Chrome. The explorer branch and pull requests get a downloadable preview. Pushes to `main` and `feature/rover-explorer-ci` request publication through the protected `github-pages` environment. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
+[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests the presets, steering, ramp contacts and lidar in WebAssembly and exercises the site in headless Chrome. The explorer branch and pull requests get a downloadable preview. Pushes to `main` and `feature/rover-explorer-ci` request publication through the protected `github-pages` environment. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
 
 ## Files
 

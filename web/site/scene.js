@@ -26,7 +26,7 @@ function compass(camera) {
   });
 }
 
-export function viewport() {
+export function viewport(driving) {
   const canvas = $('scene'), scene = new T.Scene();
   const context = canvas.getContext('webgl2', {antialias: true, alpha: true});
   const renderer = context
@@ -84,13 +84,15 @@ export function viewport() {
   let dirty = true;
   const redraw = () => { dirty = true; };
   const origin = new T.Vector3(0, 0, .68);
-  const angles = {iso:[4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
+  const angles = {iso:driving ? [-5,8,6.5] : [4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
                   left:[0,1,0], right:[0,-1,0]};
   function home(angle = 'iso') {
-    const distance = Math.max(angle === 'top' ? 6.7 : 5.92, 6.7 / camera.aspect);
+    const courseView = driving && angle === 'iso';
+    const distance = courseView ? Math.max(9.2, 12.6 / camera.aspect) : Math.max(angle === 'top' ? 6.7 : 5.92, 6.7 / camera.aspect);
     origin.z = angle === 'iso' ? .68 : .97;
     controls.target.copy(origin);
-    camera.position.set(...angles[angle]).setLength(distance).add(origin);
+    if (courseView) controls.target.x += 1.8;
+    camera.position.set(...angles[angle]).setLength(distance).add(controls.target);
     controls.update();
     $('angle').value = angle;
     redraw();

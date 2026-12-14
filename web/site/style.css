@@ -174,3 +174,29 @@ article th {background:#202730}
 @media(max-height:550px) and (orientation:landscape) {
   #viewport,.tabs {position:relative;top:auto}
 }
+
+.viewer:has(#mujoco:not([hidden])) .source {
+  background:#10151be0;box-shadow:0 0 0 7px #10151be0;border-radius:2px
+}
+#mujoco {padding-block:16px}
+#mujoco .course-note {margin:6px 0 12px}
+#mujoco .playbar {margin:12px 0 18px}
+#mujoco .playbar button {min-height:40px}
+#mujoco .note {margin:7px 0 12px;line-height:1.4}
+#mujoco .field {margin:12px 0 10px}
+#mujoco .row,#mujoco .check {font-size:14px}
+#keys {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+#keys button {
+  display:flex;align-items:center;justify-content:center;gap:11px;font:21px/1 system-ui;
+  min-height:43px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+#keys kbd {font:14px var(--mono);color:#becad5}
+#keys button.active {background:#ffab65;border-color:#ffc795;color:#121820}
+#keys button.active kbd {color:inherit}
+#command,#returns {font-size:12px}
+#returns {color:#81e6dc}
+.cloud-key {display:flex;align-items:center;gap:18px;color:var(--muted);font-size:12px;padding-left:24px}
+.cloud-key span:before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#58e4da}
+.cloud-key span+span:before {background:#ffea94}
+#mujoco .cloud-key {padding-bottom:12px;border-bottom:1px solid var(--line)}
+#mujoco .cloud-key+h3 {margin-top:14px}

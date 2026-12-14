@@ -61,7 +61,7 @@ function visual(xml, meshes, parts) {
 
 export async function robot(lite) {
   const [xml, json, parts] = await Promise.all([read('promise.urdf'), read('model.json'), glb('parts.glb', lite)]);
-  const {meshes, presets, revision} = JSON.parse(json);
+  const {meshes, presets, revision, ramp, lidar} = JSON.parse(json);
   if (revision !== version) throw new Error('The model was updated. Please refresh.');
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const links = new Map(), joints = new Map();
@@ -104,5 +104,5 @@ export async function robot(lite) {
   const base = roots[0];
   const footprint = links.get('base_footprint');
   if (footprint) base.position.z = -footprint.getWorldPosition(new T.Vector3()).z;
-  return {base, links, joints, presets};
+  return {base, links, joints, presets, ramp, lidar};
 }

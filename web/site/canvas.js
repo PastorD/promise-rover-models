@@ -75,6 +75,32 @@ export function canvasRenderer(canvas, axes, colors) {
     }
   }
 
+  // Project the live lidar layers after the solid meshes for depth testing.
+  function drawPoints(layer) {
+    if (!layer.isPoints) return;
+    const {attributes, drawRange} = layer.geometry;
+    mvp.multiplyMatrices(projection, layer.matrixWorld);
+    color.copyLinearToSRGB(layer.material.color);
+    const size = Math.max(1, Math.round(layer.material.size * width / canvas.clientWidth));
+    const point = new T.Vector3();
+    for (let i = 0; i < drawRange.count; i++) {
+      screen(point.fromBufferAttribute(attributes.position, i), mvp);
+      if (Math.abs(point.z) > 1) continue;
+      const x = Math.round(point.x), y = Math.round(point.y);
+      if (x < 0 || x + size > width || y < 0 || y + size > height) continue;
+      if (point.z > depth[y*width + x]) continue;
+      for (let dy = 0; dy < size; dy++) {
+        for (let dx = 0; dx < size; dx++) {
+          const j = ((y+dy)*width + x+dx)*4;
+          image.data[j] = 255 * color.r;
+          image.data[j+1] = 255 * color.g;
+          image.data[j+2] = 255 * color.b;
+          image.data[j+3] = 255;
+        }
+      }
+    }
+  }
+
   function segment(a, b, arrow = false) {
     if (Math.abs(a.z) > 1 || Math.abs(b.z) > 1) return;
     ctx.moveTo(a.x, a.y);
@@ -94,6 +120,7 @@ export function canvasRenderer(canvas, axes, colors) {
     image.data.fill(0);
     depth.fill(Infinity);
     scene.traverseVisible(drawMesh);
+    scene.traverseVisible(drawPoints);
     ctx.putImageData(image, 0, 0);
 
     const ground = (x, y) => screen(new T.Vector3(x, y, 0), projection);

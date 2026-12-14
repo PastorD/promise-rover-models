@@ -89,6 +89,61 @@ def smoke(page, url, cpu):
 
     locator("nav [data-view=mujoco]").click()
     ready()
+    initial_scan = locator("#returns").text_content()
+    assert int(initial_scan.split()[0].replace(",", "")) > 10000
+    assert float(locator("#speed").get_attribute("max")) >= 1
+    page.screenshot(path=results / (prefix + "mujoco.png"))
+    locator("#lidar").uncheck()
+    expect(locator("#returns")).to_have_text("Off")
+    locator("#lidar").check()
+    expect(locator("#returns")).to_have_text(initial_scan)
+    if cpu:
+        # Check that real ground and obstacle returns appear in the fallback renderer.
+        page.wait_for_function("""() => {
+            const canvas = document.getElementById('scene');
+            const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+            let ground = 0, ramp = 0;
+            for (let i=0; i<pixels.length; i+=4) {
+                if (pixels[i] === 88 && pixels[i+1] === 228 && pixels[i+2] === 218) ground++;
+                if (pixels[i] === 255 && pixels[i+1] === 234 && pixels[i+2] === 148) ramp++;
+            }
+            return ground > 1000 && ramp > 100;
+        }""", timeout=10000)
+        command = locator("#command")
+        page.keyboard.down("ArrowLeft")
+        expect(command).to_have_text("Steer left")
+        page.keyboard.down("w")
+        expect(command).to_have_text("Forward left")
+        page.keyboard.up("ArrowLeft")
+        expect(command).to_have_text("Forward")
+        page.keyboard.up("w")
+        expect(command).to_have_text("Ready", timeout=15000)
+        expect(locator("#run")).to_have_text("Run simulation")
+        for key, label in [("ArrowUp", "Forward"), ("s", "Reverse"), ("ArrowRight", "Steer right"),
+                           ("ArrowDown", "Reverse"), ("q", "Spin left"), ("e", "Spin right")]:
+            page.keyboard.down(key)
+            expect(command).to_have_text(label)
+            if key in ("q", "e"):
+                expect(locator("#rate")).to_contain_text("rad/s")
+            page.keyboard.up(key)
+        page.keyboard.down("a")
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        page.keyboard.up("a")
+        expect(command).to_have_text("Ready")
+        assert not locator("#keys .active").count()
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        button = locator("#keys [data-key=d]")
+        button.scroll_into_view_if_needed()
+        box = button.bounding_box()
+        page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]/2)
+        page.mouse.down()
+        expect(command).to_have_text("Steer right")
+        page.mouse.up()
+        locator("#restart").click()
+        expect(locator("#returns")).to_have_text(initial_scan)
+        page.screenshot(path=results / (prefix + "mujoco-mobile.png"))
+        page.set_viewport_size({"width": 1280, "height": 800})
     locator("#run").click()
     page.wait_for_function("parseFloat(document.querySelector('#clock').textContent) > .15")
     locator("#run").click()
