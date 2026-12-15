@@ -14,11 +14,15 @@
       const dir = a.previousElementSibling;
       if (dir.textContent !== "Common/") dir.textContent = $("gap").value + "mm/";
       const path = dir.textContent + a.download;
+      const safePath =
+        /^(?:Common|0\.(?:10|20|30|40|50)mm)\/[A-Za-z0-9-]+\.(?:3mf|stl)$/.test(path)
+          ? path
+          : "Common/White.3mf";
       const file = window.plateFiles?.[path];
-      a.href =
-        typeof file === "string" && file.startsWith("data:application/octet-stream;base64,")
-          ? file
-          : "FDM/" + path;
+      const safeFile =
+        typeof file === "string" &&
+        /^data:application\/octet-stream;base64,[A-Za-z0-9+/]*={0,2}$/.test(file);
+      a.href = safeFile ? file : "FDM/" + safePath;
     }
     $("fallback").querySelector("img").src = document.querySelector(
       style === "steer" ? "#colors figure:first-child img" : "#colors figure:last-child img"
