@@ -45,7 +45,7 @@ export function lightGrid(z, n, factor = 4) {
 // Sweep parallel rays from the Sun. A ray keeps its own highest projected
 // point, avoiding the cumulative blur of passing an interpolated shadow from
 // cell to cell. Only the terrain and the final receiver lookup interpolate.
-export function sunlight(z, n, step, sun, light = new Float32Array(n*n)) {
+export function sunlight(z, n, step, sun, light = new Float32Array(n*n), recordHorizon) {
   if (!sun.daylight) return light.fill(0);
   const flip = Math.abs(sun.north) > Math.abs(sun.east);
   const major = flip ? sun.north : sun.east, minor = flip ? sun.east : sun.north;
@@ -64,7 +64,11 @@ export function sunlight(z, n, step, sun, light = new Float32Array(n*n)) {
       // penumbra with distance, with a small minimum for subpixel coverage.
       const distance = (line-caster[ray])*run;
       const feather = Math.max(.012, distance*.00463);
-      const u = Math.max(0, Math.min(1, 1+(z[k]+line*slope-horizon)/feather));
+      // Undo the projection to get the height in world metres where a
+      // receiver clears the rim. Open rays start at the terrain surface.
+      const top = Math.max(z[k], horizon-line*slope);
+      if (recordHorizon) recordHorizon(k, top, feather);
+      const u = Math.max(0, 1+(z[k]-top)/feather);
       light[k] = sun.daylight*u*u*(3-2*u);
     }
     for (let j=0; j<n; j++) {
@@ -77,6 +81,20 @@ export function sunlight(z, n, step, sun, light = new Float32Array(n*n)) {
     }
   }
   return light;
+}
+
+// Canvas counterpart of the linearly filtered RG texture. Interpolate the
+// shadow height and penumbra before testing the height of the visible point.
+export function terrainLight({profile, n, half, scale}, x, y, z) {
+  const fx = (x+half)*scale, fy = (y+half)*scale;
+  if (fx<0 || fy<0 || fx>=n-1 || fy>=n-1) return 1;
+  const i = Math.floor(fx), j = Math.floor(fy);
+  const u = fx-i, v = fy-j, a = 2*(j*n+i), b = a+2*n;
+  const top = (1-v)*((1-u)*profile[a]+u*profile[a+2]) + v*((1-u)*profile[b]+u*profile[b+2]);
+  if (z >= top) return 1;
+  const feather = (1-v)*((1-u)*profile[a+1]+u*profile[a+3]) + v*((1-u)*profile[b+1]+u*profile[b+3]);
+  const t = Math.max(0, 1+(z-top)/feather);
+  return t*t*(3-2*t);
 }
 
 // Filter *coverage*, independent of the terrain triangulation. A separable

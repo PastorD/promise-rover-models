@@ -107,4 +107,5 @@ export function rockField(scene, rocks, packed) {
     block.rotation.z = angle;
     scene.show(block);
   });
+  return material;
 }

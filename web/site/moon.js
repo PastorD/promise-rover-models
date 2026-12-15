@@ -45,7 +45,7 @@ function landscape({n, half, low, span, rings, ringSide}, samples, horizon) {
   g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   g.setIndex(triangles);
   g.computeVertexNormals();
-  return {geometry:g, z, step};
+  return {geometry:g, z};
 }
 
 // Shade centimetre-scale roughness with the same solar azimuth. The tiled
@@ -104,22 +104,74 @@ function slopeMap({z, n}, scale) {
 
 // The contact mesh stays at 25 cm. Rebuild a 6.25 cm shadow map only on a
 // change in solar hour, then sample it independently of the ground triangles.
-function shadowField(z, n, half) {
+function shadowField(z, {n, half, rocks}, lite) {
   const grid = lightGrid(z, n);
+  let proxy;
+  if (lite) {
+    // Software rock proxies cast onto soil only. Keep them out of the
+    // terrain horizon so a rock cannot be shaded by its own proxy.
+    const proxyZ = z.slice(), step = 2*half/(n-1);
+    for (const [x,y,,r] of rocks) {
+      const ix = Math.round((x+half)/step), iy = Math.round((y+half)/step);
+      proxyZ[iy*n+ix] += r*.64;
+    }
+    proxy = lightGrid(proxyZ, n);
+  }
   const visibility = new Float32Array(grid.z.length);
   const work = new Float32Array(grid.z.length);
   const pixels = new Uint8Array(grid.z.length);
   const map = new T.DataTexture(pixels, grid.n, grid.n, T.RedFormat);
   map.minFilter = map.magFilter = T.LinearFilter;
   const scale = (grid.n-1)/(2*half);
+  // Store the horizon once per solar hour. WebGL 2 can linearly filter
+  // half floats. Canvas reads the two channels as ordinary floats.
+  const profile = lite ? new Float32Array(2*grid.z.length) : new Uint16Array(2*grid.z.length);
+  const encode = lite ? v => v : T.DataUtils.toHalfFloat;
+  function record(k, top, feather) {
+    profile[2*k] = encode(top);
+    profile[2*k+1] = encode(feather);
+  }
+  const heights = !lite && new T.DataTexture(profile, grid.n, grid.n, T.RGFormat, T.HalfFloatType);
+  if (heights) heights.minFilter = heights.magFilter = T.LinearFilter;
   function update(sun) {
     if (sun.daylight) {
-      sunlight(grid.z, grid.n, 1/scale, {...sun, daylight:1}, visibility);
+      const direction = {...sun, daylight:1};
+      sunlight(grid.z, grid.n, 1/scale, direction, visibility, record);
+      if (heights) heights.needsUpdate = true;
+      if (proxy) sunlight(proxy.z, grid.n, 1/scale, direction, visibility);
       filterShadow(visibility, grid.n, work, pixels);
     } else pixels.fill(0);
     map.needsUpdate = true;
   }
-  return {map, scale, half, update, grid};
+  return {map, scale, half, update, grid, heights, profile};
+}
+
+// Only the directional Sun is occluded. Preserve fill light, material
+// response and the ordinary mesh shadows on rocks and moving rover parts.
+function receiveTerrainShadow(material, {heights, profile, grid, half, scale}) {
+  if (!heights) {
+    material.userData.terrain = {profile, n:grid.n, half, scale};
+    return;
+  }
+  material.onBeforeCompile = shader => {
+    shader.uniforms.terrainHorizon = {value:heights};
+    shader.uniforms.terrainScale = {value:scale/grid.n};
+    // 'transformed' includes the basalt displacement and the model matrix
+    // puts each articulated link in the same frame as the terrain.
+    shader.vertexShader = 'varying vec3 terrainPoint;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>', `#include <project_vertex>
+      terrainPoint = (modelMatrix * vec4(transformed, 1.)).xyz;`);
+    shader.fragmentShader = `
+      varying vec3 terrainPoint;
+      uniform sampler2D terrainHorizon;
+      uniform float terrainScale;
+    ` + shader.fragmentShader.replace('#include <lights_fragment_end>', `
+      #include <lights_fragment_end>
+      vec2 rim = texture2D(terrainHorizon, terrainPoint.xy * terrainScale + .5).rg;
+      float visibleSun = smoothstep(rim.x - max(rim.y, .001), rim.x, terrainPoint.z);
+      reflectedLight.directDiffuse *= visibleSun;
+      reflectedLight.directSpecular *= visibleSun;`);
+  };
 }
 
 // Evaluate the reduced Hapke model at the pixel, including at very shallow
@@ -224,17 +276,14 @@ function canvasSoil(geometry, detail, field, base) {
 }
 
 export function moonWorld(scene, config, samples, horizon, fines, basalt, base) {
-  const {geometry, z, step} = landscape(config, samples, horizon);
+  const {geometry, z} = landscape(config, samples, horizon);
   const detail = finesMap(fines);
-  rockField(scene, config.rocks, basalt);
-  if (scene.lite) {
-    // Approximate the rocks in the software shadow sweep only.
-    for (const [x,y,,r] of config.rocks) {
-      const ix = Math.round((x+config.half)/step), iy = Math.round((y+config.half)/step);
-      z[iy*config.n+ix] += r*.64;
-    }
-  }
-  const field = shadowField(z, config.n, config.half);
+  const field = shadowField(z, config, scene.lite);
+  const materials = new Set([rockField(scene, config.rocks, basalt)]);
+  base.traverse(node => {
+    if (node.isMesh && node.material.isMeshStandardMaterial) materials.add(node.material);
+  });
+  for (const material of materials) receiveTerrainShadow(material, field);
   const canvas = scene.lite && canvasSoil(geometry, detail, field, base.position);
   const ground = canvas ? canvas.mesh : new T.Mesh(geometry, surfaceMaterial(detail, field));
   scene.show(ground);

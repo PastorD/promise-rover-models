@@ -241,6 +241,30 @@ def smoke(page, url, cpu):
     expect(locator("#sun-controls")).to_be_visible()
     day = camera_image()
     page.screenshot(path=results / (prefix + "moon.png"))
+    # At a 15° down tilt the first two rocks flank the stereo image.
+    # At 09:00 the left one is behind a rim while the right one is lit.
+    # Check inside both silhouettes, independently of the soil brightness.
+    locator("#pitch").fill("15")
+    def rock_peaks(hour):
+        locator("#hour").fill(hour)
+        return locator("#camera-image").evaluate("""async c => {
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const ctx = c.getContext('2d'), w = c.width, h = c.height;
+            function peak(x, y, width) {
+                const data = ctx.getImageData(x*w, y*h, width*w, .038*h).data;
+                let max = 0;
+                for (let i=0; i<data.length; i+=4) max = Math.max(max, data[i]);
+                return max;
+            }
+            return [peak(.06, .722, .05), peak(.82, .46, .035)];
+        }""")
+
+    left, right = rock_peaks("9")
+    assert left < 75 and right > 90, (left, right)
+    page.screenshot(path=results / (prefix + "moon-shadow.png"))
+    assert rock_peaks("14")[0] > 90
+    locator("#hour").fill("10.5")
+    locator("#pitch").fill("0")
     # Repeat the low mobile view across the crater rim at 10:30. The
     # ordinary perspective screenshot misses artifacts on the far slopes.
     page.set_viewport_size({"width": 394, "height": 756})

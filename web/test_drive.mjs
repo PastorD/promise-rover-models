@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import load from '@mujoco/mujoco';
 import { manualCommand } from './site/controls.js';
 import { rockField } from './site/rocks.js';
-import { sunPosition, sunlight, lightGrid, filterShadow, regolith } from './site/solar.js';
+import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
 import { createDrive } from './site/drive.js';
 
@@ -218,6 +218,22 @@ const ridge = new Float32Array(25);
 ridge[12] = 1;
 assert(sunlight(ridge, 5, .25, sun(6))[11] === 0);
 assert(sunlight(ridge, 5, .25, sun(18))[13] === 0);
+// A metre-high ridge with a 1:5 solar slope casts a shadow 95 cm high
+// at the next sample. Test a receiver crossing the edge and the penumbra.
+const testField = {profile:new Float32Array(50), n:5, half:.5, scale:4};
+function record(k, top, feather) {
+  testField.profile[2*k] = top;
+  testField.profile[2*k+1] = feather;
+}
+sunlight(ridge, 5, .25, {east:1, north:0, up:.2, daylight:1}, undefined, record);
+assert.equal(terrainLight(testField, -.25, 0, .9), 0);
+assert(Math.abs(terrainLight(testField, -.25, 0, .944)-.5) < .001);
+assert.equal(terrainLight(testField, -.25, 0, .96), 1);
+assert.equal(terrainLight(testField, -.375, 0, .93), 1);
+assert.equal(terrainLight(testField, -.25, .125, .6), 1);
+sunlight(ridge, 5, .25, sun(18), undefined, record);
+assert.equal(terrainLight(testField, -.25, 0, .9), 1);
+assert.equal(terrainLight(testField, .25, 0, .9), 0);
 assert(regolith(0,.4,.5) === 0 && regolith(.3,.3,1) > regolith(.3,.3,0));
 // A sub-cell shadow field must preserve heights and the orientation of
 // every contact node, including the boundary. Check a diagonal cast as well.
