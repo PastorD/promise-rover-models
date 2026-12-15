@@ -2,11 +2,15 @@ import * as T from 'three';
 import { createDrive } from './drive.js';
 import { viewport } from './scene.js';
 import { addCourse } from './course.js';
+import { moonWorld } from './moon.js';
+import { terrainRay } from './heightfield.js';
 import { driveKeys } from './controls.js';
 import { asset, glb, read, robot } from './robot.js';
 
 const $ = id => document.getElementById(id);
-const mode = ['mujoco', 'clip'].find(name => new URLSearchParams(location.search).get('view') === name) ?? 'explore';
+const params = new URLSearchParams(location.search);
+const mode = ['mujoco', 'clip'].find(name => params.get('view') === name) ?? 'explore';
+const course = mode === 'mujoco' && (['bridge','moon'].find(id => id === params.get('course')) || 'ramp');
 const name = document.querySelector('nav [data-view="' + mode + '"]');
 name.setAttribute('aria-current', 'page');
 document.title = 'PROMISE rover · ' + name.textContent;
@@ -139,19 +143,57 @@ function explorer(scene, {joints, links, presets:poses}) {
   $('reset').click();
 }
 
-async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
+async function binary(file, Type = Float32Array) {
+  const response = await fetch(asset(file));
+  if (!response.ok) throw new Error(file + ' · HTTP ' + response.status);
+  return new Type(await response.arrayBuffer());
+}
+
+function solarControl(config, setHour) {
+  $('sun-controls').hidden = false;
+  $('course-note').textContent = 'Mons Mouton · ' + Math.abs(config.latitude).toFixed(4) + '° S · ' +
+    config.longitude.toFixed(4) + '° E';
+  $('hour').oninput = () => {
+    const hour = $('hour').valueAsNumber;
+    const sun = setHour(hour);
+    const pad = v => String(v).padStart(2, '0');
+    $('solar-time').textContent = pad(Math.floor(hour)) + ':' + pad(Math.round(hour%1 * 60));
+    $('solar-angles').textContent = 'Azimuth ' + sun.azimuth.toFixed(1) + '° · Elevation ' +
+      sun.elevation.toFixed(1) + '°';
+  };
+  $('hour').onpointerup = () => $('hour').blur();
+  $('hour').oninput();
+}
+
+async function simulation(scene, {base, joints, presets:poses, courses, lidar}) {
   $('loading').textContent = 'Starting MuJoCo WebAssembly…';
-  const [{default: load}, xml, response] = await Promise.all([
-    import('./vendor/mujoco.js'), read('dynamics.xml'), fetch(asset('os1.bin'))
+  document.querySelector('[data-course="' + course + '"]').setAttribute('aria-current', 'page');
+  const lunar = course === 'moon', config = courses[course];
+  const [{default: load}, xml, rays, heights, horizon, fines, basalt] = await Promise.all([
+    import('./vendor/mujoco.js'), read(course === 'ramp' ? 'dynamics.xml' : course + '.xml'),
+    binary('os1.bin'), lunar && binary('moon.bin'), lunar && binary('horizon.bin'),
+    lunar && binary('fines.bin', Int8Array), lunar && binary('basalt.bin', Uint8Array)
   ]);
-  if (!response.ok) throw new Error('OS1 directions · HTTP ' + response.status);
-  const rays = new Float32Array(await response.arrayBuffer());
+  if (course === 'bridge') {
+    $('course-note').textContent = 'Climb 56 cm, cross the two 4 m planks, then tackle staggered slopes.';
+    $('objects').textContent = 'Bridge & slopes';
+  }
+  if (lunar) {
+    solarControl(config, moonWorld(scene, config, heights, horizon, fines, basalt, base));
+    $('objects').textContent = 'Rocks';
+    $('lidar').checked = false;
+    $('returns').textContent = 'Off';
+  }
   // The single-thread build works on Pages without cross-origin isolation headers.
-  const drive = createDrive(await load(), xml);
+  const drive = createDrive(await load(), xml, heights);
   const {data, dt} = drive;
+  const cameraTick = scene.stereo(drive.camera, base);
+  const hfov = 2 * Math.atan(Math.tan(T.MathUtils.degToRad(drive.camera.fov/2)) * drive.camera.aspect);
+  $('fov').textContent = Math.round(T.MathUtils.radToDeg(hfov)) + '° HFOV';
   const qpos = [...joints.values()].map(j => [j, drive.address(j.name)]);
-  const scanner = drive.scanner(lidar, rays);
-  const cloud = addCourse(scene, ramp, rays.length / 3);
+  const rocker = drive.address('rocker_left_joint'), bogie = drive.address('bogie_left_joint');
+  const scanner = drive.scanner(lidar, rays, lunar ? terrainRay(config, heights) : undefined);
+  const cloud = addCourse(scene, lunar ? [] : config, rays.length / 3);
   window.addEventListener('pagehide', e => { if (!e.persisted) scanner.dispose(); });
   function scan(force = false) {
     if (!$('lidar').checked) return;
@@ -169,7 +211,7 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
   };
 
   let running = false, accumulator = 0, manual = null, brakeUntil = null;
-  let pose, limit;
+  let pose, limit, atEdge = false;
   const byAngle = new Map(poses.map(p => [p.angle, p]));
   const select = presets(poses, p => {
     clearKeys();
@@ -186,6 +228,8 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
     $('rate').textContent = speed.toFixed(2) + (pose.angle === null ? ' rad/s' : ' m/s');
     $('command').textContent = manual?.label ?? (brakeUntil !== null ? 'Braking' : running ? 'Cruise' : 'Ready');
     $('run').textContent = running ? 'Pause' : 'Run simulation';
+    $('run').disabled = atEdge;
+    if (atEdge) $('command').textContent = 'Edge · reset';
   }
   function choose(p) {
     pose = p;
@@ -202,12 +246,21 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
     } else refresh();
   }
   const clearKeys = driveKeys($('keys'), command => {
+    if (atEdge) { clearKeys(); return; }
     manual = command;
     running = true;
     // Let the servos center and the wheels brake before pausing the solver.
     brakeUntil = command ? null : data.time + .75;
     choose(command ? byAngle.get(command.angle) : poses[0]);
   }, () => pause());
+  $('pitch').value = lunar ? 0 : 12;
+  function tilt() {
+    const degrees = $('pitch').valueAsNumber;
+    $('pitch-value').textContent = degrees ? Math.abs(degrees) + '° ' + (degrees > 0 ? 'down' : 'up') : 'Level';
+    drive.setTilt(T.MathUtils.degToRad(degrees), !running);
+  }
+  $('pitch').oninput = () => { tilt(); if (!running) display(true); };
+  $('pitch').onpointerup = () => $('pitch').blur();
   $('speed').oninput = refresh;
   // Return arrow keys to driving after dragging the slider with a pointer.
   $('speed').onpointerup = () => $('speed').blur();
@@ -218,7 +271,8 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
     base.position.fromArray(q);
     base.quaternion.set(q[4], q[5], q[6], q[3]);
     for (const [joint, adr] of qpos) joint.move(q[adr]);
-    scene.track(q[0], q[1], $('follow').checked);
+    scene.track(q[0], q[1], $('follow').checked, lunar ? q[2] - .92 : 0);
+    cameraTick(data.time, force);
     $('clock').textContent = data.time.toFixed(2) + ' s';
     $('position').textContent = q[0].toFixed(3) + ' / ' + q[1].toFixed(3);
     const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
@@ -226,6 +280,8 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
     $('roll').textContent = T.MathUtils.radToDeg(euler.x).toFixed(1) + '°';
     $('stats').textContent = 'X ' + q[0].toFixed(2) + ' m · Roll ' + $('roll').textContent +
       (scene.lite ? ' · CPU view' : '');
+    $('articulation').textContent = T.MathUtils.radToDeg(q[rocker]).toFixed(1) + '° / ' +
+      T.MathUtils.radToDeg(q[bogie]).toFixed(1) + '°';
     $('contacts').textContent = data.ncon;
     scan(force);
   }
@@ -235,8 +291,10 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
   };
   $('follow').onchange = () => { if ($('follow').checked) $('home').click(); };
   $('restart').onclick = () => {
+    atEdge = false;
     pause(true);
     drive.reset();
+    tilt();
     accumulator = 0;
     display(true);
     $('home').click();
@@ -251,6 +309,12 @@ async function simulation(scene, {base, joints, presets:poses, ramp, lidar}) {
       accumulator -= dt;
     }
     display();
+    // The coarse skyline beyond the active height field is visual context.
+    // Pause at the perimeter. Reset returns the rover to its launch pad.
+    if (lunar && Math.max(Math.abs(data.qpos[0]), Math.abs(data.qpos[1])) > config.half - 2.5) {
+      atEdge = true;
+      pause();
+    }
     if (brakeUntil !== null && data.time >= brakeUntil) pause();
   };
 }
@@ -291,7 +355,7 @@ function failed(error) {
 }
 
 async function start() {
-  const scene = viewport(mode === 'mujoco');
+  const scene = viewport(course);
   let step;
   if (mode !== 'explore') {
     const file = mode === 'clip' ? 'glb/promise.glb' : 'mujoco/promise.xml';
@@ -312,7 +376,7 @@ async function start() {
   let last = performance.now();
   function frame(now) {
     try {
-      step?.(Math.min(Math.max(0, now - last) / 1000, .1));
+      step?.(Math.min(Math.max(0, now - last) / 1000, course ? .25 : .1));
       last = now;
       scene.draw();
       requestAnimationFrame(frame);

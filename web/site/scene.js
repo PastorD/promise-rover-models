@@ -26,7 +26,9 @@ function compass(camera) {
   });
 }
 
-export function viewport(driving) {
+export function viewport(course) {
+  const driving = Boolean(course), lunar = course === 'moon';
+  const bridge = course === 'bridge';
   const canvas = $('scene'), scene = new T.Scene();
   const context = canvas.getContext('webgl2', {antialias: true, alpha: true});
   const renderer = context
@@ -44,7 +46,12 @@ export function viewport(driving) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
   }
-  const camera = new T.PerspectiveCamera(39, 1, .015, 180);
+  const camera = new T.PerspectiveCamera(39, 1, lunar ? .05 : .015, lunar ? 8500 : 180);
+  camera.layers.enable(1);
+  if (lunar) {
+    scene.background = new T.Color(0x020306);
+    $('grid').hidden = true;
+  }
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, canvas);
   controls.minDistance = .18;
@@ -72,6 +79,14 @@ export function viewport(driving) {
   const rim = new T.DirectionalLight(0xbadaff, 1.35);
   rim.position.set(-3, 4, 3);
   scene.add(grid, sky, sun, sun.target, rim);
+  const offset = new T.Vector3(4, -3, 6);
+  grid.visible = !lunar;
+  if (lunar) {
+    rim.visible = false;
+    sun.color.set(0xfff9f0);
+    scene.environmentIntensity = .075;
+    sky.intensity = .12;
+  }
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-3, right:3, top:3, bottom:-3, near:.5, far:16});
@@ -80,18 +95,25 @@ export function viewport(driving) {
   floor.material.depthWrite = false;
   floor.position.z = -.004;
   floor.receiveShadow = true;
-  scene.add(floor);
+  if (lunar) {
+    Object.assign(sun.shadow.camera, {left:-12, right:12, top:7, bottom:-7, near:1, far:130});
+    sun.shadow.camera.up.set(0, 0, 1);
+    sun.shadow.mapSize.set(2048, 1024);
+  } else scene.add(floor);
+  sun.shadow.camera.updateProjectionMatrix();
   let dirty = true;
   const redraw = () => { dirty = true; };
+  let elevation = 0;
   const origin = new T.Vector3(0, 0, .68);
-  const angles = {iso:driving ? [-5,8,6.5] : [4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
+  const angles = {iso:lunar ? [-8,5,3.2] : bridge ? [-9,6,6] : driving ? [-5,8,6.5] : [4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
                   left:[0,1,0], right:[0,-1,0]};
   function home(angle = 'iso') {
     const courseView = driving && angle === 'iso';
-    const distance = courseView ? Math.max(9.2, 12.6 / camera.aspect) : Math.max(angle === 'top' ? 6.7 : 5.92, 6.7 / camera.aspect);
-    origin.z = angle === 'iso' ? .68 : .97;
+    const distance = courseView ? Math.max(bridge ? 13 : 9.5, (bridge ? 16 : 13.3) / camera.aspect)
+                                : Math.max(angle === 'top' ? 6.7 : 5.92, 6.7 / camera.aspect);
+    origin.z = (angle === 'iso' ? .68 : .97) + elevation;
     controls.target.copy(origin);
-    if (courseView) controls.target.x += 1.8;
+    if (courseView) controls.target.x += bridge ? 3.6 : 2.14;
     camera.position.set(...angles[angle]).setLength(distance).add(controls.target);
     controls.update();
     $('angle').value = angle;
@@ -145,9 +167,91 @@ export function viewport(driving) {
     return triad;
   }
 
+  let prepareView = () => {}, snapshot, sensorDirty = false;
+  function illuminate(solar) {
+    scene.userData.sun = solar;
+    offset.set(solar.east, solar.north, solar.up).multiplyScalar(65);
+    sun.position.copy(origin).add(offset);
+    sun.intensity = solar.daylight*3.6;
+    sun.castShadow = solar.daylight > 0;
+    sensorDirty = true;
+    redraw();
+  }
+
+  // Match the MJCF pinhole projection, independent of the orbit camera.
+  // Render once per sensor tick and reuse that image during orbit or zoom.
+  function stereo(calibration, rover) {
+    const sensor = new T.PerspectiveCamera(calibration.fov, calibration.aspect, .04, camera.far);
+    const basis = new T.Matrix4();
+    const out = $('camera-image');
+    const ctx = out.getContext('2d');
+    const software = !context && canvasRenderer(out, axes, colors, true);
+    if (software) software.setSize(384, 216);
+    $('feed').hidden = false;
+    $('feed').onclick = () => {
+      const expanded = $('feed').classList.toggle('expanded');
+      $('feed').setAttribute('aria-pressed', expanded);
+      $('feed').setAttribute('aria-label', (expanded ? 'Shrink' : 'Enlarge') + ' left stereo camera');
+    };
+    $('camera-on').onchange = () => {
+      $('feed').hidden = !$('camera-on').checked;
+      sensorDirty = true;
+      redraw();
+    };
+    snapshot = () => {
+      const {position, rotation:r} = calibration.pose();
+      sensor.position.fromArray(position);
+      basis.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, 0, 0, 0, 1);
+      sensor.quaternion.setFromRotationMatrix(basis);
+      prepareView(sensor);
+      // The optical centre is ahead of the housing. Omit the rover and
+      // inspection overlays from the outward-facing view.
+      rover.visible = false;
+      if (context) {
+        const width = Math.min(out.width, canvas.width, canvas.height * sensor.aspect);
+        const height = width/sensor.aspect, ratio = renderer.getPixelRatio();
+        renderer.setViewport(0, 0, width/ratio, height/ratio);
+        renderer.render(scene, sensor);
+        ctx.clearRect(0, 0, out.width, out.height);
+        ctx.drawImage(canvas, 0, canvas.height-height, width, height, 0, 0, out.width, out.height);
+        renderer.setViewport(0, 0, canvas.width/ratio, canvas.height/ratio);
+      } else software.render(scene, sensor, grid, [], origin);
+      rover.visible = true;
+      if (!lunar) {
+        // Place the training-ground horizon in the calibrated camera plane.
+        // r[6..8] is world up expressed in camera coordinates.
+        const focal = out.height / (2*Math.tan(T.MathUtils.degToRad(sensor.fov/2)));
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.translate(out.width/2, out.height/2);
+        ctx.rotate(Math.atan2(r[6], r[7]));
+        const horizon = -focal*r[8]/Math.max(.001, Math.hypot(r[6], r[7]));
+        const backdrop = ctx.createLinearGradient(0, horizon-out.height/2, 0, horizon+out.height/2);
+        backdrop.addColorStop(0, '#0e141d');
+        backdrop.addColorStop(.497, '#273645');
+        backdrop.addColorStop(.503, '#394450');
+        backdrop.addColorStop(1, '#26313e');
+        ctx.fillStyle = backdrop;
+        ctx.fillRect(-out.width, -out.height, out.width*2, out.height*2);
+        ctx.restore();
+      }
+    };
+    let next = 0;
+    return (time, force) => {
+      if (force || time >= next) {
+        sensorDirty = true;
+        next = (Math.floor(time*10+1e-8)+1)/10;
+      }
+    };
+  }
   function draw() {
     if (!dirty) return;
     dirty = false;
+    if (sensorDirty && snapshot && !$('feed').hidden) {
+      sensorDirty = false;
+      snapshot();
+    }
+    prepareView(camera);
     if (context) renderer.render(scene, camera);
     else renderer.render(scene, camera, grid, markers, origin);
     compass(camera);
@@ -166,8 +270,9 @@ export function viewport(driving) {
     }
   }
 
-  function track(x, y, follow) {
-    const next = new T.Vector3(x, y, origin.z);
+  function track(x, y, follow, height = 0) {
+    const next = new T.Vector3(x, y, origin.z + height - elevation);
+    elevation = height;
     if (follow) {
       const delta = next.clone().sub(origin);
       camera.position.add(delta);
@@ -175,7 +280,7 @@ export function viewport(driving) {
     }
     origin.copy(next);
     sun.target.position.copy(origin);
-    sun.position.copy(origin).add(new T.Vector3(4, -3, 6));
+    sun.position.copy(origin).add(offset);
     grid.position.set(Math.round(x/10)*10, Math.round(y/10)*10, 0);
     floor.position.set(x, y, -.004);
     redraw();
@@ -190,5 +295,6 @@ export function viewport(driving) {
     scene.add(object);
     redraw();
   }
-  return {show, frame, redraw, draw, track, lite: !context};
+  return {show, frame, redraw, draw, track, stereo, illuminate, lite: !context,
+          onView(fn) { prepareView = fn; }};
 }

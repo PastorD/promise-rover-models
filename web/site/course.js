@@ -1,12 +1,30 @@
 import * as T from 'three';
 
 // The extruded profile and the MJCF collision hull come from the same eight vertices.
-export function addCourse(scene, {profile, sides}, rayCount) {
+function platform(scene, {profile, sides, paint}) {
   const shape = new T.Shape(profile.map(([x, z]) => new T.Vector2(x, z)));
   const deck = new T.ExtrudeGeometry(shape, {depth: sides[1] - sides[0], bevelEnabled: false});
   deck.rotateX(Math.PI / 2);
   deck.translate(0, sides[1], 0);
-  scene.show(new T.Mesh(deck, new T.MeshStandardMaterial({color: 0xc18951, roughness: .85})));
+  scene.show(new T.Mesh(deck, new T.MeshStandardMaterial({color:paint, roughness:.85})));
+  // Paint narrow edge stripes along the slopes and tops, visible from the mast.
+  for (let i = 1; i < profile.length; i++) {
+    const [x, z] = profile[i-1], [end, height] = profile[i];
+    if (end <= x) continue;
+    const span = Math.hypot(end-x, height-z);
+    const strip = new T.BoxGeometry(span, .04, .003);
+    for (const y of [sides[0]+.06, sides[1]-.06]) {
+      const mark = new T.Mesh(strip, new T.MeshStandardMaterial({color:0xffe9b0}));
+      mark.rotation.y = -Math.atan2(height-z, end-x);
+      mark.position.set((x+end)/2, y, (height+z)/2+.002);
+      scene.show(mark);
+      mark.castShadow = false;
+    }
+  }
+}
+
+export function addCourse(scene, parts, rayCount) {
+  for (const part of parts) platform(scene, part);
 
   // Match the native viewer's display stride. Keep all hits for the counter.
   const stride = 4;
@@ -19,6 +37,7 @@ export function addCourse(scene, {profile, sides}, rayCount) {
       color, size: 1.6, sizeAttenuation: false, toneMapped: false, depthWrite: false
     }));
     layer.frustumCulled = false;
+    layer.layers.set(1);  // Exclude inspection overlays from the stereo image.
     scene.show(layer);
     return geometry;
   });

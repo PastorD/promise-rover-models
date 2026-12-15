@@ -1,6 +1,10 @@
 // The browser and numerical tests share the same MuJoCo WebAssembly instance per drive.
-export function createDrive(mj, xml) {
+export function createDrive(mj, xml, heights) {
   const model = mj.MjModel.from_xml_string(xml);
+  if (model.nhfield) {
+    if (heights?.length !== model.nhfielddata) throw new Error('Missing or invalid lunar height field');
+    model.hfield_data.set(heights);
+  }
   const data = new mj.MjData(model);
   const options = model.opt;
   const dt = options.timestep;
@@ -12,9 +16,22 @@ export function createDrive(mj, xml) {
   function commands(values, suffix) {
     return Object.entries(values).map(([key, value]) => [id(mj.mjtObj.mjOBJ_ACTUATOR, key + suffix), value]);
   }
+  const camera = id(mj.mjtObj.mjOBJ_CAMERA, 'stereo_left');
+  const servo = id(mj.mjtObj.mjOBJ_ACTUATOR, 'head_pitch_joint_servo');
+  const tilt = id(mj.mjtObj.mjOBJ_JOINT, 'head_pitch_joint');
+  const [width, height] = model.cam_resolution.subarray(2*camera, 2*camera+2);
   let wheels, steer, limit, spinning, velocity = 0;
   return {
     data, dt,
+    camera: {
+      fov: model.cam_fovy[camera], aspect: width/height,
+      pose() {
+        // MuJoCo and Three.js cameras both look along local -Z with +Y up.
+        mj.mj_fwdPosition(model, data);
+        return {position: data.cam_xpos.subarray(camera*3, camera*3+3),
+                rotation: data.cam_xmat.subarray(camera*9, camera*9+9)};
+      }
+    },
     setPose(pose) {
       // Linear and angular speed have different units. Start each mode from rest.
       if (spinning !== (pose.angle === null)) velocity = 0;
@@ -28,11 +45,19 @@ export function createDrive(mj, xml) {
         .10 * Math.min(-bounds[2*i], bounds[2*i+1]) / Math.abs(omega)));
       return limit;
     },
+    setTilt(radians, paused) {
+      data.ctrl[servo] = radians;
+      if (paused) {
+        data.qpos[model.jnt_qposadr[tilt]] = radians;
+        data.qvel[model.jnt_dofadr[tilt]] = 0;
+        mj.mj_forward(model, data);
+      }
+    },
     setGravity(value) { options.gravity[2] = -value; },
     address(name) { return model.jnt_qposadr[id(mj.mjtObj.mjOBJ_JOINT, name)]; },
-    scanner(config, rays) {
+    scanner(config, rays, fieldRay) {
       return createScanner(mj, model, data, id(mj.mjtObj.mjOBJ_SITE, config.frame),
-                           id(mj.mjtObj.mjOBJ_GEOM, 'left_ramp'), config, rays);
+                           id(mj.mjtObj.mjOBJ_GEOM, 'ground'), config, rays, fieldRay);
     },
     reset() {
       velocity = 0;
@@ -55,8 +80,10 @@ export function createDrive(mj, xml) {
 
 // Same ray groups as scripts/mujoco_sensors.py. Only the world is visible
 // to the scanner. The physical rover collision proxies are in group 3.
-function createScanner(mj, model, data, site, ramp, config, rays) {
+function createScanner(mj, model, data, site, ground, config, rays, fieldRay) {
   const count = rays.length / 3;
+  // The terrain is in group 4. Test it separately when using grid traversal.
+  const groups = [1, 1, 1, 0, fieldRay ? 0 : 1, 0];
   const directions = new Float64Array(rays.length);
   const ids = new mj.IntBuffer(count), ranges = new mj.DoubleBuffer(count);
   const body = model.site_bodyid[site];
@@ -75,17 +102,24 @@ function createScanner(mj, model, data, site, ramp, config, rays) {
         directions[i+1] = R[3]*x + R[4]*y + R[5]*z;
         directions[i+2] = R[6]*x + R[7]*y + R[8]*z;
       }
-      mj.mj_multiRay(model, data, origin, directions, [1,1,1,0,0,0], true, body,
+      mj.mj_multiRay(model, data, origin, directions, groups, true, body,
                      ids, ranges, null, count, config.max_range_m);
       const distance = ranges.GetView(), geoms = ids.GetView();
       let size = 0;
       for (let i = 0; i < count; i++) {
-        const d = distance[i];
+        let d = distance[i], obstacle = geoms[i] !== ground;
+        if (fieldRay) {
+          const soil = fieldRay(origin, directions, i*3, d >= 0 ? d : config.max_range_m);
+          if (Number.isFinite(soil) && (d < 0 || soil < d)) {
+            d = soil;
+            obstacle = false;
+          }
+        }
         if (!(d >= config.min_range_m && d <= config.max_range_m)) continue;
         for (let axis = 0; axis < 3; axis++) {
           points[3*size+axis] = origin[axis] + directions[3*i+axis]*d;
         }
-        hits[size++] = geoms[i] === ramp;
+        hits[size++] = obstacle;
       }
       // Align with the simulation clock even when the renderer skips a frame.
       const tick = Math.floor((data.time + 1e-9) * config.rate_hz);

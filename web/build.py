@@ -20,6 +20,8 @@ import numpy as np
 import trimesh
 import xacro.substitution_args
 
+import terrain
+
 WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 ROS = ROOT / "ros2/promise_description"
@@ -139,8 +141,7 @@ def physics():
     # The 131072-value user sensor is filled only by the separate Python scanner.
     for user in root.findall("sensor/user[@name='os1_ranges']"):
         root.find("sensor").remove(user)
-    # The leading tire meets the incline just before its center crosses the toe.
-    # Account for tire radius to start climbing after 2 m of straight travel.
+    # Position the ramp relative to the leading contact patch.
     world = root.find("worldbody")
     base = world.find("body[@name='base_link']")
     rocker = base.find("body[@name='rocker_left']")
@@ -148,16 +149,55 @@ def physics():
     wheel = steer.find("body[@name='front_left_wheel']")
     radius = float(wheel.find("geom[@type='cylinder']").get("size").split()[0])
     front = sum(float(body.get("pos").split()[0]) for body in (base, rocker, steer, wheel))
-    length, deck, height = 1.1, .8, .12
-    start = front + 2.0 + radius * math.tan(math.atan2(height, length) / 2)
-    top = start + length
-    profile = [(start, 0), (top, height), (top + deck, height), (top + deck + length, 0)]
-    sides = [.60, 1.65]  # Positive Y spans the three left tires only.
-    vertices = [str(v) for y in sides for x, z in profile for v in (x, y, z)]
-    ET.SubElement(asset, "mesh", name="left_ramp", vertex=" ".join(vertices))
-    ET.SubElement(world, "geom", name="left_ramp", type="mesh", mesh="left_ramp")
-    tree.write(OUT / "dynamics.xml", encoding="utf-8")
-    return dict(profile=profile, sides=sides)
+
+    def obstacle(name, profile, sides, paint):
+        return dict(name=name, profile=profile, sides=sides, paint=paint)
+
+    height, run = .46, 1.45
+    toe = front + 2.0 + radius * math.tan(math.atan2(height, run) / 2)
+    ramp = obstacle("left_ramp", [(toe, 0), (toe+run, height), (toe+run+1, height),
+                                  (toe+2*run+1, 0)], [.48, 1.85], 0xbc7540)
+    bridge = [
+        obstacle("ascent", [(3, 0), (5.2, .56), (5.6, .56), (5.6, 0)], [-1.85, 1.85], 0xb06d3a),
+        obstacle("left_plank", [(5.6, .40), (5.6, .56), (9.6, .56), (9.6, .40)], [.47, 1.78], 0x6a919e),
+        obstacle("right_plank", [(5.6, .40), (5.6, .56), (9.6, .56), (9.6, .40)], [-1.78, -.47], 0x6a919e),
+        obstacle("descent", [(9.6, 0), (9.6, .56), (10, .56), (12.6, 0)], [-1.85, 1.85], 0xb06d3a),
+        obstacle("right_hump", [(14, 0), (15.1, .27), (15.6, .27), (16.6, 0)], [-2, -.35], 0xc88b44),
+        obstacle("left_hump", [(15.9, 0), (17.2, .34), (17.6, .34), (19.2, 0)], [.35, 2], 0xc88b44)
+    ]
+
+    def numbers(values):
+        return " ".join(str(v) for v in values)
+
+    for filename, parts in [("dynamics.xml", [ramp]), ("bridge.xml", bridge)]:
+        for part in parts:
+            name = part["name"]
+            coords = numbers(v for y in part["sides"] for x, z in part["profile"] for v in (x, y, z))
+            ET.SubElement(asset, "mesh", name=name, vertex=coords)
+            ET.SubElement(world, "geom", name=name, type="mesh", mesh=name)
+        tree.write(OUT / filename, encoding="utf-8")
+        for part in parts:
+            name = part["name"]
+            asset.remove(asset.find(f"mesh[@name='{name}']"))
+            world.remove(world.find(f"geom[@name='{name}']"))
+
+    moon = terrain.generate(OUT)
+    world.remove(world.find("geom[@name='ground']"))
+    ET.SubElement(asset, "hfield", name="regolith", nrow=str(moon["n"]), ncol=str(moon["n"]),
+                  size=numbers([moon["half"], moon["half"], moon["span"], 1]))
+    ET.SubElement(world, "geom", name="ground", type="hfield", hfield="regolith", group="4",
+                  pos=numbers([0, 0, moon["low"]]))
+    block = trimesh.creation.icosphere(subdivisions=1)
+    block.vertices *= [1., .73, .78]
+    block.vertices[:, 0] += .24 * block.vertices[:, 2]
+    block.vertices[:, 2] = np.minimum(block.vertices[:, 2], .62 + .15*block.vertices[:, 1])
+    for i, (x, y, z, r, angle) in enumerate(moon["rocks"]):
+        name = f"rock_{i}"
+        ET.SubElement(asset, "mesh", name=name, vertex=numbers((block.vertices*r).ravel()))
+        ET.SubElement(world, "geom", name=name, type="mesh", mesh=name, pos=numbers([x, y, z]),
+                      euler=numbers([0, 0, angle]))
+    tree.write(OUT / "moon.xml", encoding="utf-8")
+    return dict(ramp=[ramp], bridge=bridge, moon=moon)
 
 
 def dependencies():
@@ -235,7 +275,7 @@ def main():
     shutil.copytree(WEB / "site", OUT)
     dependencies()
     robot = expand()
-    manifest = dict(meshes=geometry(robot), presets=presets(), ramp=physics(), lidar=lidar())
+    manifest = dict(meshes=geometry(robot), presets=presets(), courses=physics(), lidar=lidar())
     pack(ROOT / "glb/promise.glb", "wheels.glb")
     revision = hashlib.sha256((OUT / "promise.urdf").read_bytes() + SHA.encode()).hexdigest()[:12]
     manifest["revision"] = revision
