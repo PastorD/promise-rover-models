@@ -15,9 +15,33 @@ Open [localhost:8000](http://localhost:8000/). Set `CHROME` to a Chromium execut
 
 Rebuild after editing the xacro, an included URDF, geometry, MJCF, OS1 profile, drive adapter or README. The URDF link tree drives the explorer. The WebAssembly simulator still takes its dynamics from the MJCF, so keep the joint names and axes in sync. Joint presets use the steering centers in `scripts/kinematics.py`. The displayed geometry uses Z-up metre-scale Collada triangles with normals and diffuse colors. The web copy uses meshopt compression with 16-bit positions. It does not change any source assets.
 
-The browser course uses one ramp profile for the MJCF collision mesh and the rendered geometry. The toe is positioned relative to the front-left tire. The build also generates `os1.bin` from the 128 × 1024 OS1 grid and the head aperture mask in `data/os1_rev8_profile.json`. The simulation rotates the visible rays with the current lidar site and calls `mj_multiRay` at up to 10 Hz of simulated time. The ground and ramp are visible to the sensor. Group 3 rover collision shapes are excluded. The site displays one in four valid returns and counts the full scan. Disabling the cloud stops ray casting.
+## Courses and sensors
 
-`node web/test_drive.mjs` runs the WebAssembly solver through a full-speed crossing, checks which wheels contact the ramp, verifies the scan against both surfaces and exercises manual steering and spin direction. The Chrome test also checks the keyboard, on-screen controls, focus loss, lidar toggle and reset.
+The builder creates independent MJCF worlds for the ramp, bridge and Moon. It uses the same convex cross sections and lateral extents for contact and rendering. The edge paint is cosmetic. The bridge is two separate planks suspended between two ramps. Each course has a shareable URL and loads its own world. Desktop models remain unchanged.
+
+The live inset takes its pose from MuJoCo’s `stereo_left` camera, its vertical field of view from `cam_fovy` and its aspect ratio from `cam_resolution`. The browser renders the Three.js scene at up to 640 × 360 (384 × 216 in CPU view), with a target cadence of 10 Hz in simulation time. The optical view excludes the point cloud and rover geometry. The pitch control sets the MJCF head servo while driving and positions the joint immediately while paused. It affects both sensors.
+
+`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor in the test courses. Group 3 rover proxies are excluded. On the Moon, grid traversal intersects the same SW–NE height-field triangles as MuJoCo and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on the Moon to make the shadows easier to see.
+
+## Lunar terrain and illumination
+
+The regional reference point and photometric analogue follow [Lunar Terrain for Blender](https://github.com/PastorD/lunar-terrain-blender/blob/main/POLAR_SITES.md). Local X is east, Y north and Z up. The checked-in [Site20 crop](data/mons-mouton.json) stores relative centimetres on nested east/north grids derived from [NASA GSFC adjusted LOLA](https://pgda.gsfc.nasa.gov/products/78). The source grid is spaced at 5 m and includes interpolated elevations. Recreate the crop from the repository root with the following optional commands. The normal build works offline with the existing crop.
+
+```bash
+mkdir -p .build-dem
+curl -fL https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site20/Site20_final_adj_5mpp_surf.tif -o .build-dem/Site20.tif
+uv run --with numpy --with pillow web/terrain.py .build-dem/Site20.tif
+```
+
+The extractor verifies the SHA-256, projects offsets onto a 1,737.4 km lunar sphere and samples the south polar stereographic raster at pixel centers. Samples include the curvature correction. The 25 cm contact grid is a **simulation resolution**. Seeded bowls, raised rims with varying degradation, correlated roughness and convex blocks create local hazards. A short level start patch blends into the grade. The fine optical texture and distant landscape out to 4.75 km along the axes are visual only. The browser loads `moon.bin` directly into the compiled model’s `hfield_data` in south-to-north order, so `moon.xml` alone has no relief. This is rigid terrain with no sinkage model.
+
+The Sun follows local hour angle at fixed −1.5° declination. Noon points north at about 6.08° elevation. The hour represents one twenty-fourth of a [lunar solar cycle](https://science.nasa.gov/resource/shadows-near-the-moons-south-pole/). The dial ignores date-specific libration, seasons and distant terrain occultation. An approximate solar disc, local terrain shadows and a dim display floor help interpret lighting. WebGL casts detailed rover and rock shadows. CPU view approximates them with simpler shapes.
+
+The reduced Hapke radiance factor uses a two-lobed Henyey–Greenstein phase function, shadow-hiding opposition and approximate multiple scattering. It uses rounded [LROC WAC 566 nm](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_HAPKEPARAMMAP) Apollo 17 values from the [Blender project’s provenance](https://github.com/PastorD/lunar-terrain-blender/blob/main/lunar_terrain/data/hapke_provenance.json). The map stops short of the poles. The browser omits the full roughness correction and uses display exposure. Camera brightness is qualitative.
+
+`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry. Chrome tests exercise all three environments, tilt, camera enlargement, night and noon, controls, focus loss, lidar and reset.
+
+## Rendering and deployment
 
 If WebGL 2 is unavailable, the explorer, simulator and wheel clip use Canvas 2D to draw a lower-detail 3D model. The page loads only one mesh set. The camera, link tree, animation tracks and WebAssembly solver stay the same. Chrome tests cover both renderers, including a run with WebGL disabled.
 

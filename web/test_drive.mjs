@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import load from '@mujoco/mujoco';
 import { manualCommand } from './site/controls.js';
+import { sunPosition, sunlight, regolith } from './site/solar.js';
+import { terrainRay } from './site/heightfield.js';
 import { createDrive } from './site/drive.js';
 
 const asset = file => readFileSync(new URL('../.build-pages/' + file, import.meta.url));
-const drive = createDrive(await load(), asset('dynamics.xml').toString());
+const mj = await load();
+const drive = createDrive(mj, asset('dynamics.xml').toString());
 const {data, dt} = drive;
-const {presets, ramp, lidar} = JSON.parse(asset('model.json'));
+const {presets, courses, lidar} = JSON.parse(asset('model.json'));
+const [ramp] = courses.ramp;
 const byAngle = angle => presets.find(p => p.angle === angle);
 function heading(q) {
   return Math.atan2(2 * (q[3]*q[6] + q[4]*q[5]), 1 - 2 * (q[5]**2 + q[6]**2));
@@ -80,9 +84,12 @@ console.log('OS1 returns', scan.size, 'on ramp', onRamp);
 const obstacle = data.geom('left_ramp').id;
 const left = ['front', 'middle', 'rear'].map(name => data.geom(name + '_left_wheel_collision_0'));
 const touched = new Set(), peaks = [0, 0, 0];
-let firstContact, lastScan, scans = 0;
+const rocker = drive.address('rocker_left_joint'), bogie = drive.address('bogie_left_joint');
+let firstContact, lastScan, scans = 0, maxRocker = 0, maxBogie = 0;
 for (let i = 0; i < Math.round(10 / dt); i++) {
   drive.step(1);
+  maxRocker = Math.max(maxRocker, Math.abs(data.qpos[rocker]));
+  maxBogie = Math.max(maxBogie, Math.abs(data.qpos[bogie]));
   const current = scanner.update();
   if (current) { lastScan = current; scans++; }
   const contacts = data.contact;
@@ -100,9 +107,82 @@ for (let i = 0; i < Math.round(10 / dt); i++) {
 console.log('Ramp contact at', firstContact, 'm, left wheel heights', peaks);
 assert(Math.abs(firstContact - 2) < .06);
 assert.deepEqual(touched, new Set(left.map(w => w.id)));
-assert(peaks.every(z => z > .37) && data.qpos[0] > 8);
+assert(maxRocker > .1 && maxBogie > .2);
+assert(peaks.every(z => z > .69) && data.qpos[0] > 8);
 assert.equal(scans, 10 * lidar.rate_hz);
 assert(lastScan.size > 0 && !lastScan.hits.subarray(0, lastScan.size).some(Boolean));
 drive.reset();
 assert.equal(scanner.update(true).size, scan.size);
 scanner.dispose();
+
+// Left pinhole camera in MJCF convention. A tilt moves the optical axis and origin.
+const cam = drive.camera;
+const level = cam.pose().position.slice();
+assert(Math.abs(cam.fov-43) < .01 && cam.aspect === 16/9);
+assert(Math.abs(level[1]-.036) < .001 && cam.pose().rotation[2] < -.99);
+drive.setTilt(Math.PI/6, true);
+const tilted = cam.pose();
+assert(tilted.position[2] < level[2] && Math.abs(tilted.rotation[8]-.5) < 1e-5);
+
+const bridge = createDrive(mj, asset('bridge.xml').toString());
+const ids = courses.bridge.map(part => bridge.data.geom(part.name).id);
+bridge.reset();
+bridge.setTilt(Math.PI/15, true);
+bridge.setPose(byAngle(0));
+const crossed = new Set();
+for (let i=0; i<Math.round(30/dt); i++) {
+  bridge.step(.8);
+  if (i % 10) continue;
+  const contacts = bridge.data.contact;
+  for (let j=0; j<bridge.data.ncon; j++) {
+    const pair = contacts.get(j);
+    for (const geom of [pair.geom1, pair.geom2]) if (ids.includes(geom)) crossed.add(geom);
+    pair.delete();
+  }
+  contacts.delete();
+}
+assert.deepEqual(crossed, new Set(ids));
+assert(bridge.data.qpos[0] > 20 && Math.abs(bridge.data.qpos[1]) < 1);
+console.log('Crossed both planks, approach, exit and staggered slopes');
+
+const moon = courses.moon, raw = asset('moon.bin');
+const heights = new Float32Array(raw.buffer, raw.byteOffset, raw.length/4);
+assert.equal(heights.length, moon.n**2);
+assert.equal(asset('horizon.bin').length, moon.rings.length * (moon.n-1) * 4 * 4);
+assert.equal(asset('fines.bin').length, 512*512*2);
+const field = terrainRay(moon, heights);
+const rover = createDrive(mj, asset('moon.xml').toString(), heights);
+rover.reset();
+rover.setPose(byAngle(0));
+const rays = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.length/4);
+const subset = rays.filter((_, i) => Math.floor(i/3) % 32 === 0);
+const native = rover.scanner(lidar, subset);
+const fast = rover.scanner(lidar, subset, field);
+function compareLidar() {
+  const a = native.update(true), b = fast.update(true);
+  assert(a.size > 500 && a.size === b.size);
+  assert.deepEqual(a.hits.subarray(0,a.size), b.hits.subarray(0,b.size));
+  for (let j=0; j<3*a.size; j++) assert(Math.abs(a.points[j]-b.points[j]) < 1e-4);
+  console.log('Matched', a.size, 'lunar hits against MuJoCo');
+}
+compareLidar();
+let motion = 0;
+for (let i=0; i<Math.round(20/dt); i++) {
+  rover.step(.8);
+  motion = Math.max(motion, Math.abs(rover.data.qpos[rover.address('bogie_left_joint')]));
+}
+assert(rover.data.qpos[0] > 12 && rover.data.ncon > 0 && motion > .04);
+compareLidar();
+native.dispose();
+fast.dispose();
+
+const sun = hour => sunPosition(moon.latitude, hour);
+assert(sun(6).east > .99 && sun(18).east < -.99);
+assert(Math.abs(sun(12).elevation-6.07912) < .001 && sun(0).daylight === 0);
+assert(sun(12).north > .99 && Math.abs(sun(24).up-sun(0).up) < 1e-9);
+const ridge = new Float32Array(25);
+ridge[12] = 1;
+assert(sunlight(ridge, 5, .25, sun(6))[11] === 0);
+assert(sunlight(ridge, 5, .25, sun(18))[13] === 0);
+assert(regolith(0,.4,.5) === 0 && regolith(.3,.3,1) > regolith(.3,.3,0));
+console.log('Validated solar path, terrain shadows and opposition brightening');

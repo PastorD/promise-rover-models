@@ -20,7 +20,17 @@ Drag to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan
 
 ### Drive the web rover
 
-Hold **W** or **↑** from reset. After about 2 m on flat ground, the left wheels climb a 12 cm ramp while the right wheels stay on the ground. Watch the roll readout in the viewport and orbit the camera to inspect the rocker-bogie suspension.
+Pick a course in [MuJoCo](https://pastord.github.io/promise-rover-models/?view=mujoco) and hold **W** or **↑**. Switching courses starts a new run.
+
+| Course | What to try |
+|---|---|
+| [Ramp](https://pastord.github.io/promise-rover-models/?view=mujoco) | After 2 m, the left wheels climb a 46 cm ramp while the right wheels stay on flat ground. Watch body roll and the left rocker and bogie angles in **Live telemetry**. |
+| [Bridge](https://pastord.github.io/promise-rover-models/?view=mujoco&course=bridge) | Climb 56 cm, cross two parallel 4 m planks, descend and negotiate two staggered slopes. There is an open gap between the planks. |
+| [Moon](https://pastord.github.io/promise-rover-models/?view=mujoco&course=moon) | Drive among craters and rocks near Mons Mouton. Change **Local solar hour** to compare low-angle light and shadow. Reset at the edge of the 64 m square driving area. |
+
+Tap **Stereo L** to enlarge the left mast camera. **Head tilt** aims the camera and lidar together. The head starts 12° down on the two test courses and level on the Moon. Orbit and zoom operate the external camera independently.
+
+The Moon course uses the [Mons Mouton regional preset](https://github.com/PastorD/lunar-terrain-blender/blob/main/POLAR_SITES.md) at 85.42088° S, 31.62180° E. [NASA’s adjusted LOLA Site20 data](https://pgda.gsfc.nasa.gov/products/78) supplies the larger landforms. Smaller craters, rocks and surface roughness are synthetic. The soil is rigid. A simplified Hapke model uses Apollo 17 parameters as an analogue. The 24-hour dial spans one lunar solar day, about 29.5 Earth days. It assumes southern summer with a fixed subsolar latitude of −1.5° and includes dim fill lighting for visibility at night. This is an illustrative lighting study. See [terrain and camera notes](web/README.md) for assumptions and sources.
 
 | Hold these keys or the on-screen buttons | Command |
 |---|---|
@@ -30,14 +40,14 @@ Hold **W** or **↑** from reset. After about 2 m on flat ground, the left wheel
 
 Manual input starts the simulation. Release all controls to brake and recenter the wheels. For continuous driving, select a preset and press **Run simulation**. The default speed is 0.8 m/s and the straight-line maximum is 1.0 m/s. A negative speed reverses a cruise preset. Manual commands use the magnitude. In-place turns use rad/s. Turns automatically respect the model’s wheel speed limits.
 
-**OS1 point cloud** toggles live MuJoCo ray casts from the mast. Teal dots mark ground returns and yellow dots mark ramp returns. The counter includes all valid hits. The renderer draws every fourth hit for speed. Turn the cloud off to skip scanning on slower devices.
+**OS1 point cloud** toggles live scans from the mast. Teal dots mark ground and yellow dots mark obstacles. The cloud is initially off on the Moon. The counter includes all valid hits. The renderer draws every fourth hit for speed. Turn the cloud off to skip scanning on slower devices.
 
 ### Browser support
 
 | Workflow | What runs in a static browser |
 |---|---|
 | Xacro / URDF | CI expands the Gazebo wrapper with its included URDF. The browser reads the resulting joint tree, limits, origins, axes, mimic rules and mesh references. Each build repacks the referenced Collada meshes. |
-| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The browser adds the left-wheel ramp and casts OS1 rays directly in WebAssembly. The Python demos below run locally. |
+| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The browser adds three courses and calculates lidar returns in WebAssembly and JavaScript. The Python demos below run locally. |
 | [GLB](https://threejs.org/docs/pages/GLTFLoader.html) | Play, pause and scrub the exported Blender clip. This is animation playback. |
 | [Gazebo](https://gazebosim.org/docs/latest/web_visualization/) | The web client needs a running simulator and WebSocket server. Use the Docker check below or the ROS launch instructions. |
 | [Newton](https://newton-physics.github.io/newton/latest/guide/installation.html) | The regolith run uses native Warp and CUDA. The rigid-ground fallback runs locally on CPU using MuJoCo C. |

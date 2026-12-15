@@ -21,6 +21,11 @@
         <div><i></i><a id="file" href="@REPO@/blob/@SHA@/ros2/promise_description/urdf/promise.gazebo.urdf.xacro">promise.gazebo.urdf.xacro</a></div>
         <small id="stats"></small>
       </div>
+      <button id="feed" hidden aria-label="Enlarge left stereo camera" aria-pressed="false">
+        <canvas id="camera-image" width="640" height="360"></canvas>
+        <span>Stereo L</span>
+        <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>
+      </button>
       <div class="tools" aria-label="View controls">
         <button id="home" title="Reset camera" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3.5"/></svg></button>
         <button id="closer" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
@@ -63,7 +68,19 @@
       </section>
       <section id="mujoco" class="pad" hidden>
         <h2>MuJoCo <span>4.0</span></h2>
-        <p class="course-note">Drive straight for 2 m to reach a 12 cm ramp under the left wheels.</p>
+        <div class="courses" role="group" aria-label="Environment">
+          <a data-course="ramp" href="?view=mujoco">Ramp</a>
+          <a data-course="bridge" href="?view=mujoco&amp;course=bridge">Bridge</a>
+          <a data-course="moon" href="?view=mujoco&amp;course=moon">Moon</a>
+        </div>
+        <p id="course-note" class="course-note">Drive 2 m to a 46 cm ramp under the left wheels. Watch the rocker and bogie articulate.</p>
+        <div id="sun-controls" hidden>
+          <label class="field">Local solar hour <output id="solar-time"></output>
+            <input id="hour" aria-label="Local solar hour" type="range" min="0" max="24" step=".25" value="10.5">
+          </label>
+          <div id="solar-angles"></div>
+          <p class="note">One cycle spans about 29.5 Earth days. Southern summer, with a faint fill light at night.</p>
+        </div>
         <div class="playbar"><button id="run" class="primary">Run simulation</button><button id="restart">Reset</button></div>
         <div class="row"><h3>Hold to drive</h3><output id="command"></output></div>
         <div id="keys" aria-label="Drive controls">
@@ -76,8 +93,12 @@
         </div>
         <p class="note">Arrows or WASD to drive and steer. Q / E to spin in place. Release to brake.</p>
         <label class="field">Drive speed <output id="rate"></output><input id="speed" type="range" min="-1" max="1" value=".8" step=".05"></label>
+        <div class="row"><label class="check"><input type="checkbox" id="camera-on" checked> Left stereo camera</label><span class="camera-fov" id="fov"></span></div>
+        <label class="field">Head tilt <output id="pitch-value"></output>
+          <input id="pitch" type="range" min="-15" max="30" value="0" step="1">
+        </label>
         <div class="row"><label class="check"><input type="checkbox" id="lidar" checked> OS1 point cloud</label><output id="returns"></output></div>
-        <div class="cloud-key"><span>Ground</span><span>Ramp</span></div>
+        <div class="cloud-key"><span>Ground</span><span id="objects">Ramp</span></div>
         <h3>Cruise presets</h3>
         <div class="presets"></div>
         <p class="note">Negative speed reverses a preset. Manual controls use the speed magnitude.</p>
@@ -89,6 +110,7 @@
           <dt>Position X / Y (m)</dt><dd id="position"></dd>
           <dt>Heading</dt><dd id="heading"></dd>
           <dt>Body roll</dt><dd id="roll"></dd>
+          <dt>Left rocker / bogie</dt><dd id="articulation"></dd>
           <dt>Contacts</dt><dd id="contacts"></dd>
         </dl>
         <a href="readme.html#run-in-mujoco-40">MuJoCo instructions ↗</a>
@@ -103,6 +125,6 @@
       </section>
     </aside>
   </main>
-  <footer><a href="NOTICE.md.txt">Geometry by NASA/JPL-Caltech · Ouster</a><span>Independent reconstruction</span><a href="promise.urdf" download>Expanded URDF ↓</a><a href="readme.html#browser-and-ci">About &amp; licenses</a></footer>
+  <footer><a href="NOTICE.md.txt">NASA/JPL-Caltech · Ouster · NASA GSFC</a><span>Independent reconstruction</span><a href="promise.urdf" download>Expanded URDF ↓</a><a href="readme.html#browser-and-ci">About &amp; licenses</a></footer>
 </body>
 </html>

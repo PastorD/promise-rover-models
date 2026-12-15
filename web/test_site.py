@@ -89,6 +89,30 @@ def smoke(page, url, cpu):
 
     locator("nav [data-view=mujoco]").click()
     ready()
+    def camera_image():
+        # A real image has scene geometry, even with the grid hidden.
+        page.wait_for_function("""() => {
+            const c = document.getElementById('camera-image');
+            const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            let bright = 0;
+            for (let i=0; i<data.length; i+=4) if (data[i] > 70 && data[i+3] > 180) bright++;
+            return bright > 250;
+        }""", timeout=30000)
+        return locator("#camera-image").screenshot()
+
+    expect(locator("#fov")).to_have_text("70° HFOV")
+    initial_camera = camera_image()
+    locator("#feed").click()
+    expect(locator("#feed")).to_have_attribute("aria-pressed", "true")
+    locator("#feed").click()
+    locator("#pitch").fill("25")
+    expect(locator("#pitch-value")).to_have_text("25° down")
+    assert camera_image() != initial_camera
+    locator("#pitch").fill("12")
+    locator("#camera-on").uncheck()
+    expect(locator("#feed")).to_be_hidden()
+    locator("#camera-on").check()
+    expect(locator("#feed")).to_be_visible()
     initial_scan = locator("#returns").text_content()
     assert int(initial_scan.split()[0].replace(",", "")) > 10000
     assert float(locator("#speed").get_attribute("max")) >= 1
@@ -150,6 +174,34 @@ def smoke(page, url, cpu):
     assert int(locator("#contacts").text_content()) > 0
     locator("#restart").click()
     expect(locator("#clock")).to_have_text("0.00 s")
+    locator("[data-course=bridge]").click()
+    ready()
+    expect(locator("#course-note")).to_contain_text("planks")
+    assert camera_image() != initial_camera
+    page.screenshot(path=results / (prefix + "bridge.png"))
+    locator("[data-course=moon]").click()
+    ready()
+    expect(locator("#course-note")).to_contain_text("Mons Mouton")
+    expect(locator("#sun-controls")).to_be_visible()
+    day = camera_image()
+    page.screenshot(path=results / (prefix + "moon.png"))
+    locator("#hour").fill("0")
+    expect(locator("#solar-angles")).to_contain_text("Elevation -3.1°")
+    assert locator("#camera-image").screenshot() != day
+    locator("#hour").fill("12")
+    expect(locator("#solar-angles")).to_contain_text("Elevation 6.1°")
+    locator("#lidar").check()
+    expect(locator("#returns")).to_contain_text("hits")
+    if cpu:
+        page.keyboard.down("w")
+        page.wait_for_function("parseFloat(document.getElementById('position').textContent) > .2")
+        page.keyboard.up("w")
+        locator("#restart").click()
+        expect(locator("#clock")).to_have_text("0.00 s")
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.screenshot(path=results / (prefix + "moon-mobile.png"))
+        page.set_viewport_size({"width": 1280, "height": 800})
     locator("nav [data-view=clip]").click()
     ready()
     locator("#play").click()
@@ -165,7 +217,7 @@ def smoke(page, url, cpu):
         image.loading = 'eager'; return image.decode();
     }))""")
     assert not errors, errors
-    print("Explorer, joint controls, frames, camera, MuJoCo, GLB and README passed")
+    print("Explorer, joint controls, frames, camera, MuJoCo courses, stereo camera, sunlight, GLB and README passed")
 
 
 if __name__ == "__main__":
