@@ -1,8 +1,8 @@
-# PROMISE turret sensors — revision 0.4
+# PROMISE turret sensors
 
-All five formats now include **four turret cameras (two stereo pairs)** and a physically modeled **Ouster OS1 Rev 8 lidar**. The OS1 is now fully recessed inside the white mast-head box, near its front face, with a fixed **22.5° downward pitch** relative to the head. A real **150 × 92 mm front opening** exposes the optical window. The camera frames and lidar rotate with both mast yaw and head pitch. The OS1 is the user-requested substitution; its inclusion is not a claim that NASA selected this sensor for flight.
+All five formats include **four turret cameras (two stereo pairs)** and a physically modeled **Ouster OS1 Rev 8 lidar**. The OS1 is fully recessed inside the white mast-head box, near its front face, with a fixed **22.5° downward pitch** relative to the head. A real **150 × 92 mm front opening** exposes the optical window. The camera frames and lidar rotate with both mast yaw and head pitch. The OS1 is the user-requested substitution; its inclusion is not a claim that NASA selected this sensor for flight.
 
-Since revision 0.4 all rover geometry comes from NASA's public PROMISE model; the lidar mount, cameras and scan configuration are unchanged from revision 0.3. The stowed TRIDENT drill is unchanged. NASA's November 7, 2026 release and public PROMISE model are the design references; see README.md for donor provenance.
+NASA's public PROMISE visualization provides the rover geometry, including the stowed TRIDENT drill. See [README.md](README.md) for the design references and source credits.
 
 ## What each format provides
 

@@ -1,0 +1,35 @@
+/* Screen styling for the project site. Keep the standalone and paper guide light. */
+:root {
+  --sub:#b0bdcb;
+  --light:var(--panel);
+  --heat:var(--accent);
+  scroll-padding-top:calc(var(--header-height) + 12px)
+}
+body {color:#cfd9e3}
+h1,h2,h3,.choices a b,.action,.guide-nav {font-family:Grotesk,Arial,sans-serif}
+h1,h2,h3,strong,td:first-child {color:var(--ink)}
+h1 {font-size:clamp(34px,5vw,58px);letter-spacing:-.045em}
+h2 {font-size:clamp(26px,3.4vw,38px)}
+.k,.printList small,.scale {font-family:var(--mono)}
+a {color:var(--accent)}
+a:hover {color:#ffd4b0}
+.guide-nav {gap:12px 28px;padding-block:15px;font-weight:500}
+.guide-nav .guide-brand,.guide-nav .repo {display:none}
+.guide-nav a {color:var(--sub)}
+.guide-nav a:hover,.choices a:hover b {color:var(--accent)}
+.action {background:var(--accent);color:#1e1915}
+.action:hover {background:#ffbc84;color:#1e1915}
+.note {background:#30251e;border-left-color:var(--accent)}
+code {background:#212a33}
+.choicesBar,.angles,#canvasWrap {background:var(--panel)}
+button,select {background:#202730;border-color:#465260;font-family:Grotesk,Arial,sans-serif}
+button:hover,select:hover {background:#2c3641}
+#preset button[aria-pressed=true] {color:var(--accent);background:#362a22;border-color:#c1824c}
+input {accent-color:var(--accent)}
+.tools {border-color:var(--line)}
+.black {border-color:#8794a1}
+.stage {background:radial-gradient(ellipse at 50% 46%,#53687b,#253344 85%)}
+@media(max-width:720px) {
+  .guide-nav {display:grid;grid-template-columns:repeat(3,1fr);gap:10px 4px;text-align:center}
+  .guide-nav a {padding:4px 0}
+}

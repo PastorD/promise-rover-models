@@ -1,0 +1,15 @@
+PROMISE-1-30-supported.stl   /   geometric layer checks
+
+Row spacing was 0.022 mm. Two cross-section offsets were checked relative to the nominal layer thickness. Each component above layer one was checked for overlap with material in the preceding section. Volume estimates in this report are sampled in cubic millimeters. The mesh volume in meshes.txt uses the actual triangles. The results describe geometry only and exclude pixel rounding, anti-aliasing, exposure, calibration and peel forces.
+
+0.03 mm  offset 0.5  layers 4169 unpaired rows 0 new islands 0 max layer mm2 above base 1511.79 vol 89515
+0.03 mm  offset 1  layers 4168 unpaired rows 0 new islands 0 max layer mm2 above base 1511.95 vol 89362.6
+0.04 mm  offset 0.5  layers 3126 unpaired rows 0 new islands 0 max layer mm2 above base 1511.95 vol 89565.4
+0.04 mm  offset 1  layers 3126 unpaired rows 0 new islands 0 max layer mm2 above base 1511.71 vol 89353.8
+0.05 mm  offset 0.5  layers 2501 unpaired rows 0 new islands 0 max layer mm2 above base 1511.46 vol 89518.7
+0.05 mm  offset 1  layers 2501 unpaired rows 0 new islands 0 max layer mm2 above base 1511.86 vol 89252.9
+
+To repeat a check use the accompanying C++ file with a C++17 compiler and a little-endian binary STL.
+
+g++ -O3 -std=c++17 -o layercheck layercheck.cpp
+./layercheck PROMISE-1-30-supported.stl 0.05 0.5

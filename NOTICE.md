@@ -1,6 +1,6 @@
 # Attribution
 
-NASA/JPL-Caltech: PROMISE visualization meshes and reference imagery. Earlier revisions also used Curiosity and Perseverance meshes and textures. NASA public asset pages and exact downloaded-file hashes are listed in README.md and references/source_checksums.json.
+NASA/JPL-Caltech: PROMISE visualization meshes and reference imagery. Additional NASA/JPL-Caltech credits include Curiosity and Perseverance meshes and textures. NASA public asset pages and exact downloaded-file hashes are listed in README.md and references/source_checksums.json.
 
 The NASA 3D Resources repository describes its assets as free and without copyright:
 https://github.com/nasa/NASA-3D-Resources
