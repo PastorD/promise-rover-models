@@ -212,7 +212,10 @@ article th {background:#202730}
 #solar-angles,.camera-fov {font:12px var(--mono);color:#b8c6d4}
 #feed {
   position:absolute;left:18px;bottom:18px;width:clamp(210px,28%,340px);border:1px solid #8292a5;
-  padding:0;overflow:hidden;background:#090d13;box-shadow:0 5px 14px #0005;cursor:zoom-in;z-index:1
+  padding:0;overflow:hidden;background:#090d13;box-shadow:0 5px 14px #0005;cursor:zoom-in;z-index:1;
+  /* Keep the inset composited. Some Chromium builds cull the vertically
+     mirrored rectangle of the WebGL canvas behind an opaque inset. */
+  opacity:.999
 }
 #feed.expanded {width:min(89%,118vh);left:50%;bottom:50%;transform:translate(-50%,50%);cursor:zoom-out}
 #feed canvas {display:block;width:100%;height:auto;background:#090d13}
