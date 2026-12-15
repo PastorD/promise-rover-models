@@ -14,7 +14,11 @@
       const dir = a.previousElementSibling;
       if (dir.textContent !== "Common/") dir.textContent = $("gap").value + "mm/";
       const path = dir.textContent + a.download;
-      a.href = window.plateFiles ? window.plateFiles[path] : "FDM/" + path;
+      const file = window.plateFiles?.[path];
+      a.href =
+        typeof file === "string" && file.startsWith("data:application/octet-stream;base64,")
+          ? file
+          : "FDM/" + path;
     }
     $("fallback").querySelector("img").src = document.querySelector(
       style === "steer" ? "#colors figure:first-child img" : "#colors figure:last-child img"
