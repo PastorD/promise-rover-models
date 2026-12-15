@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import load from '@mujoco/mujoco';
 import { manualCommand } from './site/controls.js';
-import { sunPosition, sunlight, regolith } from './site/solar.js';
+import { rockField } from './site/rocks.js';
+import { sunPosition, sunlight, lightGrid, filterShadow, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
 import { createDrive } from './site/drive.js';
 
@@ -148,8 +149,41 @@ console.log('Crossed both planks, approach, exit and staggered slopes');
 const moon = courses.moon, raw = asset('moon.bin');
 const heights = new Float32Array(raw.buffer, raw.byteOffset, raw.length/4);
 assert.equal(heights.length, moon.n**2);
-assert.equal(asset('horizon.bin').length, moon.rings.length * (moon.n-1) * 4 * 4);
+assert.equal(asset('horizon.bin').length, moon.rings.length * moon.ringSide * 4 * 4);
+assert.equal((moon.n-1)%moon.ringSide, 0);
+for (const [i, r] of moon.rings.entries()) {
+  const before = i === 0 ? moon.half : moon.rings[i-1];
+  const aspect = (r-before)/(2*r/moon.ringSide);
+  assert(aspect > .4 && aspect < 2, 'Stretched skyline triangles');
+}
 assert.equal(asset('fines.bin').length, 512*512*2);
+const basalt = asset('basalt.bin');
+assert.equal(basalt.length, 512*256*4);
+const blocks = [];
+rockField({show:obj => blocks.push(obj)}, moon.rocks, basalt);
+assert.equal(blocks.length, moon.rocks.length);
+const material = blocks[0].levels[0].object.material;
+for (const map of [material.map, material.normalMap, material.displacementMap]) {
+  const {data, width, height} = map.image;
+  let lo = 255, hi = 0;
+  for (let i=0; i<data.length; i+=data.length/(width*height)) {
+    lo = Math.min(lo, data[i]);
+    hi = Math.max(hi, data[i]);
+  }
+  assert(hi-lo > 80, 'Expected textured basalt');
+}
+assert(material.displacementScale > 0 && !material.flatShading);
+for (const [i, block] of blocks.entries()) {
+  const counts = block.levels.map(({object}) => {
+    assert.equal(object.material, material);
+    assert(object.geometry.attributes.normal.array.every(Number.isFinite));
+    return object.geometry.index.count/3;
+  });
+  assert(counts[0] > counts[1] && counts[1] > counts[2] && counts[2] <= 320);
+  if (moon.rocks[i][3] >= .36) assert(counts[0] >= 4000 && counts[0] <= 5000);
+}
+console.log('Validated shared albedo, normal and displacement maps and rock detail budgets');
+
 const field = terrainRay(moon, heights);
 const rover = createDrive(mj, asset('moon.xml').toString(), heights);
 rover.reset();
@@ -185,4 +219,23 @@ ridge[12] = 1;
 assert(sunlight(ridge, 5, .25, sun(6))[11] === 0);
 assert(sunlight(ridge, 5, .25, sun(18))[13] === 0);
 assert(regolith(0,.4,.5) === 0 && regolith(.3,.3,1) > regolith(.3,.3,0));
-console.log('Validated solar path, terrain shadows and opposition brightening');
+// A sub-cell shadow field must preserve heights and the orientation of
+// every contact node, including the boundary. Check a diagonal cast as well.
+const fine = lightGrid(heights, moon.n);
+assert.equal(fine.n, 1025);
+for (let y=0; y<moon.n; y++) {
+  for (let x=0; x<moon.n; x++) {
+    assert.equal(fine.z[y*4*fine.n+x*4], heights[y*moon.n+x]);
+  }
+}
+const edge = new Float32Array(33*33);
+edge[24*33+24] = 2;
+const diagonal = sunlight(edge, 33, .1, {daylight:1, east:.7, north:.7, up:.1});
+assert.equal(diagonal[8*33+8], 0);
+assert.equal(diagonal[8*33+10], 1);
+const coverage = new Uint8Array(edge.length);
+filterShadow(diagonal, 33, new Float32Array(edge.length), coverage);
+assert(coverage[8*33+8] > 0 && coverage[8*33+8] < coverage[8*33+9]);
+assert.equal(coverage[8*33+13], 255);
+assert(sunlight(edge, 33, .1, sun(0)).every(v => v === 0));
+console.log('Validated solar path, sub-cell shadows and opposition brightening');

@@ -169,17 +169,17 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   $('loading').textContent = 'Starting MuJoCo WebAssembly…';
   document.querySelector('[data-course="' + course + '"]').setAttribute('aria-current', 'page');
   const lunar = course === 'moon', config = courses[course];
-  const [{default: load}, xml, rays, heights, horizon, fines] = await Promise.all([
+  const [{default: load}, xml, rays, heights, horizon, fines, basalt] = await Promise.all([
     import('./vendor/mujoco.js'), read(course === 'ramp' ? 'dynamics.xml' : course + '.xml'),
     binary('os1.bin'), lunar && binary('moon.bin'), lunar && binary('horizon.bin'),
-    lunar && binary('fines.bin', Int8Array)
+    lunar && binary('fines.bin', Int8Array), lunar && binary('basalt.bin', Uint8Array)
   ]);
   if (course === 'bridge') {
     $('course-note').textContent = 'Climb 56 cm, cross the two 4 m planks, then tackle staggered slopes.';
     $('objects').textContent = 'Bridge & slopes';
   }
   if (lunar) {
-    solarControl(config, moonWorld(scene, config, heights, horizon, fines, base));
+    solarControl(config, moonWorld(scene, config, heights, horizon, fines, basalt, base));
     $('objects').textContent = 'Rocks';
     $('lidar').checked = false;
     $('returns').textContent = 'Off';

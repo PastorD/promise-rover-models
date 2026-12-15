@@ -21,7 +21,13 @@ def smoke(page, url, cpu):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
-    page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
+    def console(msg):
+        if msg.type == "error":
+            print(msg.text)
+            if "Shader Error" in msg.text:
+                errors.append(msg.text)
+
+    page.on("console", console)
     locator = page.locator
 
     def ready():
@@ -185,6 +191,21 @@ def smoke(page, url, cpu):
     expect(locator("#sun-controls")).to_be_visible()
     day = camera_image()
     page.screenshot(path=results / (prefix + "moon.png"))
+    # Repeat the low mobile view across the crater rim at 10:30. The
+    # ordinary perspective screenshot misses artifacts on the far slopes.
+    page.set_viewport_size({"width": 394, "height": 756})
+    locator("#angle").select_option("front")
+    box = locator("#scene").bounding_box()
+    x, y = box["x"] + box["width"]/2, box["y"] + box["height"]/2
+    page.mouse.move(x, y)
+    page.mouse.wheel(0, 1550)
+    page.mouse.down()
+    page.mouse.move(x, y+6)
+    page.mouse.up()
+    expect(locator("#angle")).to_have_value("free")
+    locator("#viewport").screenshot(path=results / (prefix + "moon-low.png"))
+    page.set_viewport_size({"width": 1280, "height": 800})
+    locator("#home").click()
     locator("#hour").fill("0")
     expect(locator("#solar-angles")).to_contain_text("Elevation -3.1°")
     assert locator("#camera-image").screenshot() != day

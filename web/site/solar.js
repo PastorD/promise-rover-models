@@ -16,28 +16,85 @@ export function sunPosition(latitude, hour) {
   };
 }
 
-// Project the up-sun horizon across the height field in one pass. Interpolate
-// between two upstream samples along the minor axis of the solar direction.
-export function sunlight(z, n, step, sun) {
-  const light = new Float32Array(n*n);
-  if (!sun.daylight) return light;
+// The contact grid is intentionally coarse. Reconstruct a continuous surface
+// for light transport, interpolating every original height at its exact node.
+export function lightGrid(z, n, factor = 4) {
+  const width = (n-1)*factor+1;
+  function expand(input, rows) {
+    const result = new Float32Array(rows*width);
+    for (let y=0; y<rows; y++) {
+      const start = y*n;
+      for (let i=0; i<n-1; i++) {
+        const b = input[start+i], c = input[start+i+1];
+        const a = i > 0 ? input[start+i-1] : 2*b-c;
+        const d = i+2 < n ? input[start+i+2] : 2*c-b;
+        for (let j=0; j<factor; j++) {
+          const t = j/factor;
+          // Separable Catmull-Rom. Transpose each pass for the next axis.
+          result[(i*factor+j)*rows+y] = b + .5*t*(c-a +
+            t*(2*a-5*b+4*c-d + t*(3*(b-c)+d-a)));
+        }
+      }
+      result[(width-1)*rows+y] = input[start+n-1];
+    }
+    return result;
+  }
+  return {z:expand(expand(z, n), width), n:width};
+}
+
+// Sweep parallel rays from the Sun. A ray keeps its own highest projected
+// point, avoiding the cumulative blur of passing an interpolated shadow from
+// cell to cell. Only the terrain and the final receiver lookup interpolate.
+export function sunlight(z, n, step, sun, light = new Float32Array(n*n)) {
+  if (!sun.daylight) return light.fill(0);
   const flip = Math.abs(sun.north) > Math.abs(sun.east);
   const major = flip ? sun.north : sun.east, minor = flip ? sun.east : sun.north;
   const stride = flip ? n : 1, side = flip ? 1 : n;
-  const mix = Math.abs(minor/major), slope = step*sun.up/Math.abs(major);
-  const skyline = new Float32Array(z.length);
-  for (let line = 0; line < n; line++) {
-    const base = (major > 0 ? n-1-line : line) * stride;
-    for (let j = 0; j < n; j++) {
-      const k = base+j*side;
-      const previous = k + Math.sign(major)*stride;
-      const adjacent = previous + (j+Math.sign(minor) < 0 || j+Math.sign(minor) >= n ? 0 : Math.sign(minor)*side);
-      const horizon = line ? skyline[previous]*(1-mix) + skyline[adjacent]*mix - slope : -Infinity;
-      skyline[k] = Math.max(z[k], horizon);
-      light[k] = sun.daylight * Math.max(0, Math.min(1, 1 + (z[k]-horizon)/.024));
+  const run = step / Math.abs(major), slope = run*sun.up;
+  const ridge = new Float32Array(3*n).fill(-1e6);
+  const caster = new Int32Array(3*n);
+  for (let line=0; line<n; line++) {
+    const base = (major > 0 ? n-1-line : line)*stride;
+    const shift = -line*minor/Math.abs(major), whole = Math.floor(shift);
+    const f = shift-whole, start = n-whole;
+    for (let j=0; j<n; j++) {
+      const k = base+j*side, ray = start+j;
+      const horizon = ridge[ray]*(1-f) + ridge[ray-1]*f;
+      // The Sun has an angular radius of about 0.265 degrees. Widen the
+      // penumbra with distance, with a small minimum for subpixel coverage.
+      const distance = (line-caster[ray])*run;
+      const feather = Math.max(.012, distance*.00463);
+      const u = Math.max(0, Math.min(1, 1+(z[k]+line*slope-horizon)/feather));
+      light[k] = sun.daylight*u*u*(3-2*u);
+    }
+    for (let j=0; j<n; j++) {
+      const k = base+j*side, ray = start+j;
+      const projected = z[k]*(1-f) + z[j+1<n ? k+side : k]*f + line*slope;
+      if (projected > ridge[ray]) {
+        ridge[ray] = projected;
+        caster[ray] = line;
+      }
     }
   }
   return light;
+}
+
+// Filter *coverage*, independent of the terrain triangulation. A separable
+// five-tap kernel resolves a diagonal edge across neighbouring light rays.
+// The renderer reconstructs the contour after bilinear sampling.
+export function filterShadow(light, n, work, pixels) {
+  for (let pass=0; pass<2; pass++) {
+    const src = pass ? work : light, dst = pass ? pixels : work;
+    const factor = (pass ? 255 : 1)/16;
+    for (let y=0; y<n; y++) {
+      for (let x=0; x<n; x++) {
+        const k = y*n+x;
+        const a = src[x>=2 ? k-2 : k-x], b = src[x ? k-1 : k];
+        const c = src[x<n-1 ? k+1 : k], d = src[x<n-2 ? k+2 : k+n-1-x];
+        dst[x*n+y] = (a+d+4*(b+c)+6*src[k])*factor;
+      }
+    }
+  }
 }
 
 // Reduced Hapke radiance factor. Rounded Apollo 17 WAC 566 nm parameters

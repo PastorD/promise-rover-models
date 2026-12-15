@@ -190,7 +190,6 @@ def physics():
     block.vertices *= [1., .73, .78]
     block.vertices[:, 0] += .24 * block.vertices[:, 2]
     block.vertices[:, 2] = np.minimum(block.vertices[:, 2], .62 + .15*block.vertices[:, 1])
-    moon.update(vertices=block.vertices.tolist(), faces=block.faces.tolist())
     for i, (x, y, z, r, angle) in enumerate(moon["rocks"]):
         name = f"rock_{i}"
         ET.SubElement(asset, "mesh", name=name, vertex=numbers((block.vertices*r).ravel()))
