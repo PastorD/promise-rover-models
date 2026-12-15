@@ -14,6 +14,56 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".build-pages"
 
 
+def printing(page, url, cpu, results, prefix):
+    """Navigate from the README and verify the project-relative print downloads."""
+    locator = page.locator
+    guide = url + "printing/"
+    expect(locator('article a[href="./printing/"]').first).to_be_visible()
+    locator("nav [data-view=printing]").click()
+    expect(page).to_have_url(guide)
+    expect(locator("nav [aria-current=page]")).to_have_text("3D printing")
+    assert locator(".site-header nav a").evaluate_all("links => links.map(a => a.href)") == [
+        url, url + "?view=mujoco", url + "?view=clip", guide, url + "readme.html"]
+    expect(locator("#fallback" if cpu else "#canvasWrap")).to_be_visible()
+    page.evaluate("""async () => Promise.all([...document.images].map(image => {
+        image.loading = 'eager'; return image.decode();
+    }))""")
+    page.screenshot(path=results / (prefix + "printing.png"))
+    page.set_viewport_size({"width": 360, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=results / (prefix + "printing-mobile.png"))
+    page.set_viewport_size({"width": 1280, "height": 800})
+
+    # Verify the single shared fit plate and the dynamic paths for all ten choices.
+    with page.expect_download() as download:
+        locator('#fdm a[download="00-Fit-tests.3mf"]').click()
+    assert download.value.path().read_bytes() == (ROOT / "printing/FDM/00-Fit-tests.3mf").read_bytes()
+    for style, count in [("straight", 6), ("steer", 7)]:
+        locator("#frame").select_option(style)
+        for gap in ("0.10", "0.20", "0.30", "0.40", "0.50"):
+            locator("#gap").select_option(label=gap)
+            files = locator(".printList tr:visible a").evaluate_all("links => links.map(a => a.href)")
+            assert len(files) == count
+            assert guide + f"FDM/{gap}mm/05-Matte-black.3mf" in files
+            assert (guide + f"FDM/{gap}mm/11-Gray.3mf" in files) == (style == "steer")
+            for file in files:
+                assert file.startswith((guide + "FDM/Common/", guide + f"FDM/{gap}mm/"))
+                assert (OUT / file.removeprefix(url)).is_file()
+    if not cpu:
+        locator("#separate").click()
+        expect(locator("#explode")).to_have_value("100")
+        locator("#viewFrame").select_option("straight")
+        expect(locator("#frame")).to_have_value("straight")
+        expect(locator(".angles")).to_be_hidden()
+    for href in ["PROMISE-FDM.zip", "FDM/Guide.html", "Resin/PROMISE-1-30-supported.stl",
+                 "Ornament/PROMISE-Ornament-Right.3mf"]:
+        link = locator(f'a[download][href="{href}"]').first
+        assert link.evaluate("a => a.href") == guide + href
+        assert (OUT / "printing" / href).stat().st_size > 0
+    locator("nav [data-view=docs]").click()
+    expect(page).to_have_url(url + "readme.html")
+
+
 def smoke(page, url, cpu):
     # SwiftShader can take longer than Playwright’s default timeout to drain
     # outstanding frames when navigating away from the full-resolution GLB.
@@ -237,8 +287,9 @@ def smoke(page, url, cpu):
     page.evaluate("""async () => Promise.all([...document.images].map(image => {
         image.loading = 'eager'; return image.decode();
     }))""")
+    printing(page, url, cpu, results, prefix)
     assert not errors, errors
-    print("Explorer, joint controls, frames, camera, MuJoCo courses, stereo camera, sunlight, GLB and README passed")
+    print("Explorer, joint controls, frames, camera, MuJoCo courses, stereo camera, sunlight, GLB, README and 3D printing passed")
 
 
 if __name__ == "__main__":

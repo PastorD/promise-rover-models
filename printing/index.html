@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Print the PROMISE rover · Resin and FDM</title>
+    <meta
+      name="description"
+      content="Print the PROMISE lunar rover on a resin or filament printer. Download the models, check bearing clearance and explore the assembly in 3D."
+    />
+    <link rel="stylesheet" href="assets/guide.css" />
+    <!-- site-styles -->
+    <script src="assets/parts.js" defer></script>
+    <script src="assets/viewer.js" defer></script>
+  </head>
+  <body id="top">
+    <!-- site-header -->
+    <nav class="guide-nav" aria-label="Print guide">
+      <a class="guide-brand" href="#top"
+        ><svg
+          aria-hidden="true"
+          width="44"
+          height="25"
+          fill="none"
+          viewBox="0 0 44 25"
+          stroke="currentColor"
+          stroke-width="2.6"
+          stroke-linejoin="round"
+        >
+          <path d="M5 19 16 12l11 5 11 2 M9 8h24v5H9z M27 8V2h5 M10 8 6 4H2" />
+          <circle cx="5" cy="19" r="4" fill="white" />
+          <circle cx="22" cy="19" r="4" fill="white" />
+          <circle cx="38" cy="19" r="4" fill="white" />
+        </svg>
+        PROMISE</a
+      >
+      <a href="#fdm">Fit tests</a>
+      <a href="#colors">Print by color</a>
+      <a href="#view">3D view</a>
+      <a href="#build">Assembly</a>
+      <a href="#resin">Resin</a>
+      <a href="#ornament">Ornament</a>
+      <a class="repo" href="https://github.com/PastorD/promise-rover-models">GitHub</a>
+    </nav>
+    <main>
+      <header>
+        <div class="k">Lunar rover &nbsp; / &nbsp; Print guide</div>
+        <h1>Build the PROMISE rover</h1>
+        <p>Choose a moving filament model or a compact resin display piece.</p>
+      </header>
+      <div class="cols choices">
+        <figure>
+          <a href="#fdm">
+            <img src="assets/rover.jpg" alt="Steerable rover with the four corner wheels turned for a pivot" />
+            <b>1:12 &nbsp; Filament <span>↓</span></b>
+          </a>
+          <figcaption>Six rolling wheels, a turning mast and a folding drill. Choose straight or steerable corners.</figcaption>
+        </figure>
+        <figure>
+          <a href="#resin">
+            <img src="assets/resin.jpg" alt="One-piece resin display rover" />
+            <b>1:30 &nbsp; Resin <span>↓</span></b>
+          </a>
+          <figcaption>A single rigid model with fine detail, sized for the Phrozen Sonic Mini 8K.</figcaption>
+        </figure>
+      </div>
+      <!-- source-only -->
+      <small>In a repository checkout, the resin meshes are compressed. Run <code>python3 printing/build.py</code>
+      from the project root to generate the printable STLs, offline guide and ZIP.</small>
+      <!-- end-source -->
+      <!-- fdm-start -->
+      <section id="fdm">
+        <div class="k">01 &nbsp; / &nbsp; 1:12 FDM &nbsp; / &nbsp; Centauri Carbon</div>
+        <h2>Choose a clearance</h2>
+        <p>Print one test plate, then select a gap for each moving joint. The number on a sample
+          is the clearance on <strong>one side</strong> of the shaft, in millimeters.</p>
+        <div class="actions">
+          <a class="action" href="FDM/00-Fit-tests.3mf" download="00-Fit-tests.3mf">Print all five fits · 3MF</a>
+          <!-- fdm-kit -->
+          <a href="#colors">Choose files by color ↓</a>
+        </div>
+        <div class="two">
+          <figure>
+            <img src="assets/tests.jpg" alt="Five columns of test joints, fixed gauges above them and the three-hole bar at the back" />
+            <div class="scale"><b>0.10</b><b>0.20</b><b>0.30</b><b>0.40</b><b>0.50</b></div>
+            <figcaption>Front of the bed · Gaps in mm. The plate occupies 211.52 × 219.20 mm.
+              Colors here identify the parts. One filament is enough for the test.</figcaption>
+          </figure>
+          <div>
+            <h3>Work from the front edge back</h3>
+            <ol>
+              <li><strong>Mast · 06</strong> Hold the base and rotate the numbered grip. Feel for wobble.</li>
+              <li><strong>Hub · 05 and 09</strong> Insert the hex key. Roll the ring through a full turn to test the wheel and drill hinge.</li>
+              <li><strong>Swivel · 11</strong> Put the tongue in the rectangular gauge. Seat the carrier on the diamond peg. Turn it while pressing lightly against the bearing.</li>
+              <li><strong>Auger · 10</strong> Hold the tab and turn the shaft.</li>
+              <li><strong>Fixed joints</strong> Try the square key through the round block and into the blind socket. Use the other three pieces for the hub and swivel rows.</li>
+              <li><strong>Axle gauge</strong> Save the long bar for assembly.</li>
+            </ol>
+            <div class="note"><b>Try 0.30 mm first.</b> Let the parts cool, then choose the smallest gap that turns smoothly for a full revolution. The 0.10 mm joints can fuse. Avoid forcing them.</div>
+          </div>
+        </div>
+        <h3>Keep the test and final print settings alike</h3>
+        <p>Use the same filament, cooling and seam settings. A hitch once per turn can come from a raised seam or a slightly oval bearing. Inspect the seam in preview and feel for a ridge. Move up one column if the joint still catches.</p>
+        <p><strong>Starting profile</strong> · 256 × 256 mm bed, 100% scale, 0.4 mm nozzle,
+          0.20 mm first layer, 0.16 mm layers, four walls, five top and bottom layers and 15–18% infill.
+          Keep the saved orientation. Turn off supports, rafts, internal brims and gap-closing repairs.
+          Keep nested shells together. Look for an empty ring around each spindle in preview.</p>
+      </section>
+      <section id="colors">
+        <div class="k">02 &nbsp; / &nbsp; Print list</div>
+        <h2>Print by color</h2>
+        <div class="cols choices">
+          <figure>
+            <img src="assets/rover.jpg" loading="lazy" alt="Steerable chassis with offset corner carriers" />
+            <figcaption><strong>Four-wheel steering · 27 units</strong><br />Four independent swivels and two fixed center axles.</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/fixed.jpg" loading="lazy" alt="Straight chassis with the posts built into the side frames" />
+            <figcaption><strong>Straight · 19 units</strong><br />All six posts are built into the side frames.</figcaption>
+          </figure>
+        </div>
+        <p>Both rovers measure 268 × 204.4 × 169.2 mm with the wheels straight and the drill stowed.
+          Choose one frame. Use <strong>Common</strong> for fixed parts and one numbered folder for each moving joint.</p>
+        <div class="bar choicesBar">
+          <label>Frame <select id="frame">
+            <option value="steer">Four-wheel steering</option>
+            <option value="straight">Straight</option>
+          </select></label>
+          <label>Running gap <select id="gap">
+            <option>0.10</option><option>0.20</option><option selected>0.30</option>
+            <option>0.40</option><option>0.50</option>
+          </select> mm</label>
+          <a href="#view">View assembly ↓</a>
+        </div>
+        <div class="printList">
+          <table>
+            <thead><tr><th>Filament</th><th>Folder / Print file</th><th>Contents</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><i class="swatch white"></i>White</td>
+                <td><small>Common/</small><a download="White.3mf" href="FDM/Common/White.3mf">White.3mf</a></td>
+                <td>01 chassis, 07 camera</td>
+              </tr>
+              <tr>
+                <td><i class="swatch orange"></i>Orange</td>
+                <td><small>Common/</small><a download="Orange.3mf" href="FDM/Common/Orange.3mf">Orange.3mf</a></td>
+                <td>Four 04 keys, 08 drill seat</td>
+              </tr>
+              <tr data-style="steer">
+                <td><i class="swatch silver"></i>Silver gray</td>
+                <td><small>Common/</small><a download="Gray-steering.3mf" href="FDM/Common/Gray-steering.3mf">Gray-steering.3mf</a></td>
+                <td>02 power pod, left and right 03 steering frames, four 12 carriers</td>
+              </tr>
+              <tr data-style="straight" hidden>
+                <td><i class="swatch silver"></i>Silver gray</td>
+                <td><small>Common/</small><a download="Gray-straight.3mf" href="FDM/Common/Gray-straight.3mf">Gray-straight.3mf</a></td>
+                <td>02 power pod, left and right 03 straight frames</td>
+              </tr>
+              <tr>
+                <td><i class="swatch black"></i>Matte black</td>
+                <td><small>0.30mm/</small><a download="05-Matte-black.3mf" href="FDM/0.30mm/05-Matte-black.3mf">05-Matte-black.3mf</a></td>
+                <td>Six 05 wheels, including hub inserts</td>
+              </tr>
+              <tr>
+                <td><i class="swatch silver"></i>Silver gray</td>
+                <td><small>0.30mm/</small><a download="06-09-Gray.3mf" href="FDM/0.30mm/06-09-Gray.3mf">06-09-Gray.3mf</a></td>
+                <td>06 mast and 09 rail</td>
+              </tr>
+              <tr>
+                <td><i class="swatch orange"></i>Orange</td>
+                <td><small>0.30mm/</small><a download="10-Auger.stl" href="FDM/0.30mm/10-Auger.stl">10-Auger.stl</a></td>
+                <td>One 10 auger</td>
+              </tr>
+              <tr data-style="steer">
+                <td><i class="swatch silver"></i>Silver gray</td>
+                <td><small>0.30mm/</small><a download="11-Gray.3mf" href="FDM/0.30mm/11-Gray.3mf">11-Gray.3mf</a></td>
+                <td>Four 11 swivels</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Print each listed file once. Each 3MF includes the quantities shown. To mix gaps, select the matching
+          number before downloading each file. If the mast and rail need different gaps, use their separate STLs
+          from the corresponding folders in the kit. Keep each <strong>matte black wheel</strong> and its insert together.
+          Keep paint off the bearings.</p>
+      </section>
+      <section id="view">
+        <div class="k">03 &nbsp; / &nbsp; Interactive assembly</div>
+        <h2>See where each part goes</h2>
+        <p>Drag to orbit, pick a part number to highlight it and use <strong>Explode / join</strong> to inspect the joints.
+          The viewer shows the 0.30 mm geometry. Frame selection also updates the print list.</p>
+      <div id="viewer">
+        <div id="canvasWrap" hidden>
+          <div class="bar" id="preset">
+            <select id="viewFrame" aria-label="Frame style in the viewer">
+              <option value="steer">Steerable</option>
+              <option value="straight">Fixed axles</option>
+            </select>
+            <button data-pose="straight">Straight</button><button data-pose="left">Left turn</button>
+            <button data-pose="right">Right turn</button><button data-pose="pivot">Pivot stance</button>
+            <button id="above">Top view</button><button id="angle">3D view</button>
+          </div>
+          <div class="stage">
+            <canvas
+              id="orbit"
+              aria-label="PROMISE rover assembly. Use the controls to change the view."
+            ></canvas
+            ><span>Drag to orbit · Use + or − to zoom</span>
+          </div>
+          <div class="sliders angles">
+            <label
+              >Front left<output id="FLOut"></output
+              ><input type="range" id="FL" min="-180" max="180" value="0" /></label
+            ><label
+              >Front right<output id="FROut"></output
+              ><input type="range" id="FR" min="-180" max="180" value="0" /></label
+            ><label
+              >Rear left<output id="RLOut"></output
+              ><input type="range" id="RL" min="-180" max="180" value="0" /></label
+            ><label
+              >Rear right<output id="RROut"></output
+              ><input type="range" id="RR" min="-180" max="180" value="0"
+            /></label>
+          </div>
+          <div class="bar tools">
+            <button id="reset">Reset</button><button id="separate">Explode / join</button
+            ><button id="deploy">Raise / stow</button><button id="plus" aria-label="Zoom in">+</button
+            ><button id="minus" aria-label="Zoom out">−</button>
+            <select id="part" aria-label="Highlight a part">
+              <option value="">Highlight a part</option>
+              <option value="01">01 · Chassis</option>
+              <option value="02">02 · Power pod</option>
+              <option value="03">03 · Side frames</option>
+              <option value="04">04 · Keys</option>
+              <option value="05">05 · Wheels</option>
+              <option value="06">06 · Mast</option>
+              <option value="07">07 · Camera</option>
+              <option value="08">08 · Drill seat</option>
+              <option value="09">09 · Rail</option>
+              <option value="10">10 · Auger</option>
+              <option value="11">11 · Steering pivots</option>
+              <option value="12">12 · Carriers</option>
+            </select>
+          </div>
+          <div class="sliders">
+            <label
+              >Explode <output id="explodeOut"></output
+              ><input id="explode" type="range" value="0" /></label
+            ><label
+              >Mast yaw <output id="yawOut"></output
+              ><input id="yaw" type="range" value="0" min="-180" max="180" /></label
+            ><label
+              >Drill lift <output id="pitchOut"></output
+              ><input type="range" id="pitch" value="0" max="90" /></label
+            ><label
+              >Roll &amp; spin <output id="spinOut"></output
+              ><input type="range" id="spin" value="0" max="360"
+            /></label>
+          </div>
+        </div>
+
+        <figure id="fallback">
+          <img src="assets/rover.jpg" alt="Assembled steering model" />
+          <figcaption>Use a browser with WebGL 2 for the interactive view.</figcaption>
+        </figure>
+      </div>
+      </section>
+      <section id="build">
+        <div class="k">04 &nbsp; / &nbsp; Assembly</div>
+        <h2>Align the axles before gluing</h2>
+        <div class="two">
+          <figure>
+            <img src="assets/exploded.jpg" loading="lazy" alt="Swivel, diamond peg, carrier and wheel separated in assembly order" />
+            <figcaption><strong>Steering corner</strong> · The 11 swivel sits above the 12 carrier. The 05 wheel slides onto the outboard hex post.</figcaption>
+          </figure>
+          <div>
+            <h3>Seat the shoulder and the carrier</h3>
+            <p>Press the rectangular tongue into the frame until the shoulder is flush. Hold the broad top face
+              against the socket roof. The diamond should reach the far face of the carrier.</p>
+            <p>The flat ring under the swivel bears on the carrier. These faces set the wheel height.
+              The small entry bevel can leave a fine line around the tip.</p>
+            <div class="note"><b>Keep the sliding faces dry.</b> A tiny dab of compatible gel adhesive on a fixed flat is enough.
+              A thick pad of glue can tilt the axle. Keep the bearing and gauge clear.</div>
+          </div>
+        </div>
+        <figure class="alignment">
+          <img src="assets/bar.jpg" loading="lazy" alt="Arrow bar covering the three bare hex posts of one side frame" />
+          <figcaption><strong>Arrow toward the front</strong> · All three post shoulders must touch the same face of the bar. Flip the gauge for the opposite side.</figcaption>
+        </figure>
+        <h3>Assembly order</h3>
+        <ol class="steps">
+          <li><strong>Body</strong> · Dry-fit all joints. The two square light arrays mark the front. Left and right are as seen from behind. Seat the 02 pod at the rear with its ribs sloping up toward the back. Bond its two tabs.</li>
+          <li><strong>Frames</strong> · Point the higher key hole of each 03 frame toward the front. Axles face out. For steering, push each 11 tongue in until the shoulder touches the frame and the flat top bears against the roof of the socket. The circular cap faces up. Slide a 12 carrier onto each downward diamond peg. Seat the broad face of the carrier against the circular bearing surface. The post points out and the long leg is inboard. Straight frames already have three axles.</li>
+          <li><strong>Alignment</strong> · Before mounting wheels, slide the arrow bar over the three bare posts with its arrow toward the front. Flip it over for the opposite side. All shoulders should meet the same flat face of the bar without forcing it. Check the fit, then remove the bar. If the middle post sits low, check for a tilted tongue or a carrier that rocks on a burr.</li>
+          <li><strong>Keys</strong> · Bond the rectangular tongues and fixed diamond flats sparingly. Hold the alignment while curing. Keep glue off the sliding circular land, the bearing gap and the gauge. Mount the frames with two 04 keys per side, pressing the heads flat. Keep the chassis level.</li>
+          <li><strong>Wheels</strong> · Slide each 05 wheel onto its post from the bed side, deep rim outward. Press on the hex insert until it meets the shoulder. Use a tiny dot of compatible gel adhesive on a hex flat only. Verify all six wheels touch a flat surface and turn freely.</li>
+          <li><strong>Mast</strong> · Bond the 07 camera to the 06 square peg with the lenses forward. Bond only the stationary outer edge of the foot into the deck. Keep the spindle clear.</li>
+          <li><strong>Drill</strong> · Slide the 09 rail onto 08. The seat post points away from the mast. Seat the rectangular foot in the front deck slot and rest the arm on the rear stops. Check the swing, then bond only the fixed insert and the seat base. Attach the stationary ring of 10 over the round relief on the front of the rail. Let adhesive cure, then check both motions.</li>
+        </ol>
+        <h3>Fixed joints in millimeters</h3>
+        <p>The five folders vary the running gaps. The peg dimensions below apply to all five.
+          Clearance is per face when centered. Blind holes leave a little space at the end so the shoulder can seat.</p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Joint</th><th>Peg → socket</th><th>Per face</th><th>Engagement</th></tr></thead>
+            <tbody>
+              <tr><td>04 key through 03 and into 01</td><td>6.16 → 6.44 / 6.46</td><td>0.14 / 0.15</td><td>11.20 through frame plus 9.70 into chassis. 0.30 left in blind recess.</td></tr>
+              <tr><td>11 tongue into 03</td><td>9.20 × 8.20 → 9.48 × 8.48</td><td>0.14 centered</td><td>10.40 through. Seat against the roof.</td></tr>
+              <tr><td>11 diamond into 12</td><td>7.02 → 7.30 across flats</td><td>0.14</td><td>8.20 through</td></tr>
+              <tr><td>Wheel and drill hex</td><td>7.10 → 7.40 across flats</td><td>0.15</td><td>12.40 through</td></tr>
+              <tr><td>06 peg into 07</td><td>6.14 → 6.42</td><td>0.14</td><td>4.60 in a 4.87 blind socket</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <!-- fdm-end -->
+      <div class="actions">
+        <strong>Assembled reference models</strong>
+        <a download href="assets/PROMISE-Steering.glb.zip">Steering · GLB ZIP</a>
+        <a download href="assets/PROMISE-Straight.glb.zip">Straight · GLB ZIP</a>
+      </div>
+      <section id="resin">
+        <div class="k">Resin &nbsp; / &nbsp; Phrozen Sonic Mini 8K</div>
+        <h2>Print in one piece</h2>
+        <div class="actions">
+          <a class="action" href="Resin/meshes/PROMISE-1-30-supported.ply.xz" download
+            >1:30 with supports · PLY.XZ</a
+          ><a href="#resin-files">Compare all four files ↓</a>
+        </div>
+        <div class="two">
+          <div>
+            <p>
+              Start with <code>PROMISE-1-30-supported.stl</code>. Import in millimeters, center it at
+              100%, and put the raft flat at Z = 0. Keep the saved rotation. Leave automatic supports,
+              hollowing and any extra raft off.
+            </p>
+            <div class="note">
+              <b>Check the short axis in preview.</b> The included base and supports use 69.92 mm of the
+              72 mm nominal width. Centering gives about 1.04 mm on each side. If your profile clips the
+              edge, use the 1:32 angled file and add your own supports.
+            </div>
+            <p>
+              Use your calibrated resin profile. Start at 0.05 mm layers with a tough or ABS-like resin.
+              Inspect the first layers, the wheel rims, the mast and the underside of the power unit in
+              the final slice preview. Use the resin manufacturer's washing and post-curing instructions.
+            </p>
+          </div>
+          <figure>
+            <img
+              src="assets/anchors.jpg"
+              alt="Cross-braced resin supports and raft shown in orange below rover"
+            />
+            <figcaption>
+              Support layout with the raft and contacts highlighted. The supported STL contains the rover
+              and scaffold together.
+            </figcaption>
+          </figure>
+        </div>
+        <h3 id="resin-files">Choose a resin file</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Download</th>
+                <th>Printed envelope, mm</th>
+                <th>Solid volume</th>
+                <th>Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-30-supported.ply.xz"
+                    >1:30 supported · PLY.XZ</a
+                  >
+                </td>
+                <td>125.16 × 69.92 × 125.06</td>
+                <td>89.5 mL</td>
+                <td>Ready to slice with the integrated support tree.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-30-angled.ply.xz">1:30 angled · PLY.XZ</a>
+                </td>
+                <td>121.24 × 68.09 × 118.06</td>
+                <td>64.2 mL</td>
+                <td>Add supports and a raft. Lift about 7 mm first.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-32-angled.ply.xz">1:32 angled · PLY.XZ</a>
+                </td>
+                <td>113.67 × 66.58 × 110.48</td>
+                <td>52.9 mL</td>
+                <td>More clearance for your own supports. Lift first.</td>
+              </tr>
+              <tr>
+                <td>
+                  <a download href="Resin/meshes/PROMISE-1-30-level.ply.xz">1:30 level · PLY.XZ</a>
+                </td>
+                <td>100.54 × 90.67 × 67.67</td>
+                <td>64.2 mL</td>
+                <td>For editing and display. Rotate before slicing.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The
+          <a href="Resin/PROMISE-1-30-repaired.glb.zip" download>repaired 1:30 model (GLB ZIP)</a> uses
+          meters with the Y axis up. The STL files use millimeters. Only the supported file includes
+          the volume of its supports. Allow additional resin for the vat and handling losses.
+        </p>
+        <h3>Why 1:30 fits</h3>
+        <p>
+          The source spans about 3,018 × 2,719 × 2,030 mm. On its side the rover's height becomes the
+          narrow dimension. At 1:28 that alone takes about 72.5 mm. At 1:30 it takes 67.7 mm. The
+          supplied orientation puts one rear wheel first and avoids starting an entire side at once.
+        </p>
+        <p>
+          The chassis and instruments were solidified from the GLB. Thin wires, internal optics and detached
+          surface fragments were removed or integrated. The camera housing, wheel hubs, six curved spokes
+          per wheel and 48 tread ribs were rebuilt. The new spokes are roughly 1.3 mm thick at their
+          narrow section. Spaces between spokes and around the suspension stay open by design.
+        </p>
+        <p>
+          Clip the supports in sections. Start at the outside braces, keep the chassis supported and cut
+          fine contacts individually near the mast, drill and wheels. Inspect the inside of every rim for
+          remaining branches. Avoid pulling on a wheel or using the mast as a handle.
+        </p>
+      </section>
+      <section id="ornament">
+        <div class="two">
+          <figure>
+            <img
+              src="assets/ornament.jpg"
+              loading="lazy"
+              alt="Green and gold PROMISE ornament with the drill on the right"
+            />
+          </figure>
+          <div>
+            <div class="k">Optional FDM print</div>
+            <h2>Tree ornament</h2>
+            <p>
+              Print the right-facing silhouette as one piece, flat back down, raised letters up. Use 100%
+              scale, no supports and no raft. The 4.8 mm hole takes a wire ornament hook.
+            </p>
+            <p>
+              For two colors, print the first 2.6 mm in the base color. Change filament for the final 0.6
+              mm of relief. With all layers at 0.20 mm, including the first, swap just before layer 14.
+            </p>
+            <div class="actions">
+              <a class="action" download href="Ornament/PROMISE-Ornament-Right.3mf">Ornament · 3MF</a
+              ><a download href="Ornament/PROMISE-Ornament-Right.stl">Ornament · STL</a>
+            </div>
+            <small>93.9 × 56.6 × 3.2 mm. The metal hook is separate.</small>
+          </div>
+        </div>
+      </section>
+      <section id="checks">
+        <div class="k">Digital checks</div>
+        <h2>What was verified</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Check</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Resin mesh</td>
+                <td>
+                  Each exported mesh has one connected watertight shell with consistent winding. No open
+                  edges, non-manifold edges, degenerate faces or detected self-intersections.
+                </td>
+              </tr>
+              <tr>
+                <td>Supported layers</td>
+                <td>
+                  At 0.03, 0.04 and 0.05 mm, a geometric scan with 0.022 mm row spacing detected no new
+                  unsupported islands after the first layer at either sampling offset. Actual pixel
+                  rounding, exposure, resin and peel forces still matter.
+                </td>
+              </tr>
+              <tr>
+                <td>FDM geometry</td>
+                <td>
+
+                  All 35 STLs have closed shells. The 20 plates open in lib3mf without warnings.
+                  The layer scan at 0.16 mm after a 0.20 mm first layer found no floating starts.
+                  Inspect bridges above sockets and the clearances around moving parts in the slicer.
+                </td>
+              </tr>
+              <tr>
+                <td>Motion and alignment</td>
+                <td>
+                  The digital assembly clears six steering poses and the straight arrangement at each
+                  gap. The six wheels touch a common plane with tire centers 88.40 mm either side of
+                  the centerline. The samples check how your printer reproduces these dimensions.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Design references</h3>
+        <p>
+          A PROMISE visualization derived from NASA/JPL-Caltech geometry provided the proportions, wheel
+          locations and compact mast. NASA's small Curiosity build uses paired side frames. Its detailed
+          version uses separate suspension parts and pins. Morethan3D's 1:12 Perseverance provides a
+          scale reference for a rolling model. The printable mechanisms here were designed for PROMISE.
+        </p>
+        <div class="links">
+          <a href="https://www.nasa.gov/mission/promise/">NASA · PROMISE and TRIDENT</a>
+          <a
+            href="https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/curiosity-rover-%28simplified%29/Build%20Instructions.pdf"
+            >NASA · Small Curiosity</a
+          >
+          <a
+            href="https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/printable/curiosity-rover-%28detailed%29/Build%20Instructions.pdf"
+            >NASA · Detailed Curiosity</a
+          >
+          <a href="https://morethan3d.com/product/other-models/nasas-mars-rover-perseverance/"
+            >Morethan3D · Perseverance</a
+          >
+          <a href="https://us.phrozen3d.com/products/sonic-mini-8k">Phrozen · Mini 8K</a>
+          <a href="https://www.elegoo.com/products/centauri-carbon">Elegoo · Centauri Carbon</a>
+          <a href="https://help.prusa3d.com/article/modeling-with-3d-printing-in-mind_164135"
+            >Prusa · Moving clearances</a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="#top">Back to top ↑</a>
+      <p>
+        Independent scale models based on NASA/JPL-Caltech visualization assets. No NASA endorsement is
+        implied. Dimensions are in millimeters unless noted.
+      </p>
+      <a href="https://github.com/PastorD/promise-rover-models">Project repository</a>
+    </footer>
+  </body>
+</html>

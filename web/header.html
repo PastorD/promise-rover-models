@@ -1,5 +1,5 @@
-<header>
-  <a href="./" class="brand" aria-label="PROMISE Rover">
+<header class="site-header">
+  <a href="@ROOT@" class="brand" aria-label="PROMISE Rover">
     <svg viewBox="0 0 46 38" width="45" height="38" aria-hidden="true">
       <g stroke="currentColor" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M5 15h32l4 6H11zM31 14V6h-4V3h11v5h-7M9 28l7-7m7 7-4-7m18 7-6-7"/>
@@ -10,10 +10,11 @@
     PROMISE<span>ROVER</span>
   </a>
   <nav aria-label="Main">
-    <a href="./" data-view="explore">Explorer</a>
-    <a href="./?view=mujoco" data-view="mujoco">MuJoCo</a>
-    <a href="./?view=clip" data-view="clip">Wheel loop</a>
-    <a href="readme.html" data-view="docs">README</a>
+    <a href="@ROOT@" data-view="explore">Explorer</a>
+    <a href="@ROOT@?view=mujoco" data-view="mujoco">MuJoCo</a>
+    <a href="@ROOT@?view=clip" data-view="clip">Wheel loop</a>
+    <a href="@ROOT@printing/" data-view="printing">3D printing</a>
+    <a href="@ROOT@readme.html" data-view="docs">README</a>
   </nav>
   <a class="github" href="@REPO@/tree/@SHA@" title="View this revision on GitHub" target="_blank" rel="noopener">
     <span>@SHORT@</span> GitHub <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 13 13 3m-9 0h9v9" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>

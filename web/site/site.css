@@ -1,0 +1,53 @@
+@font-face{font-family:Grotesk;src:url(vendor/sans.woff2);font-weight:300 700;font-display:swap}
+@font-face{font-family:Plex;src:url(vendor/mono.woff2);font-display:swap}
+:root {
+  color-scheme:dark;
+  --header-height:66px;
+  --bg:#10151b;
+  --panel:#151b22;
+  --line:#303842;
+  --muted:#9eacbb;
+  --ink:#eef2f6;
+  --accent:#ffab65;
+  --mono:Plex,monospace;
+  font:15px/1.45 Grotesk,Arial,sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+}
+* {box-sizing:border-box}
+[hidden]{display:none!important}
+
+.site-header,.site-header nav,.site-header a {display:flex;align-items:center}
+.site-header a {color:inherit;text-decoration:none}
+.site-header a:hover {color:var(--accent)}
+body:not(.viewer) .site-header {position:sticky;top:0}
+.site-header {
+  font:15px/1.45 Grotesk,Arial,sans-serif;color:var(--ink);
+  position:relative;z-index:3;gap:clamp(24px,6vw,110px);padding:0 26px;height:var(--header-height);
+  background:var(--bg);border-bottom:1px solid var(--line)
+}
+.brand {font-weight:700;letter-spacing:.08em;font-size:19px;white-space:nowrap}
+.brand svg {margin-right:12px;color:var(--accent);width:38px}
+.brand span {font-weight:400;margin-left:7px;font-size:15px;color:var(--muted);letter-spacing:.08em}
+.site-header nav {height:100%;gap:clamp(20px,2.7vw,46px)}
+.site-header nav a {height:100%;font-size:15px;color:#b2bcc8;font-weight:500;white-space:nowrap;border-block:3px solid transparent}
+.site-header nav a[aria-current=page] {color:var(--ink);border-bottom-color:var(--accent)}
+.github {margin-left:auto;gap:6px;font-size:14px;font-weight:600}
+.github span {font:12px var(--mono);color:var(--muted);border-right:1px solid var(--line);padding-right:15px;margin-right:10px}
+
+@media(max-width:1050px) {
+  .github span,.brand span {display:none}
+  .site-header {gap:26px;padding-inline:18px}
+}
+@media(max-width:760px) {
+  :root {--header-height:94px}
+  .site-header {flex-wrap:wrap;gap:0;padding:6px clamp(10px,3.5vw,18px) 0}
+  .brand {font-size:17px}
+  .brand svg {width:33px;margin-right:8px}
+  .brand span {display:inline;font-size:13px}
+  .site-header nav {order:3;height:44px;justify-content:space-between;width:100%;gap:4px}
+  .site-header nav a {font-size:clamp(11.5px,3.45vw,14px)}
+}
+@media print {
+  .site-header {display:none}
+}

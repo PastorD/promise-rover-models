@@ -30,7 +30,8 @@ MODULES = WEB / "node_modules"
 SHA = os.getenv("GITHUB_SHA") or subprocess.check_output(
     ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 REPO = "https://github.com/" + os.getenv("GITHUB_REPOSITORY", "PastorD/promise-rover-models")
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from printing.build import build as build_printing
 from kinematics import CENTERS, STEER_ORDER, WHEEL_ORDER, wheel_commands
 from sensor_rays import head_visibility, ray_directions
 
@@ -283,10 +284,31 @@ def main():
     # Keep an open tab from combining a new entry point with cached local modules.
     for module in OUT.glob("*.js"):
         module.write_text(re.sub(r"from '(\./[\w-]+\.js)'", rf"from '\1?v={revision}'", module.read_text()))
+    build_printing(OUT / "printing")
+    render_pages(revision)
+
+
+def render_pages(revision):
+    """Use project-relative navigation at both the site root and /printing/."""
     body, toc = readme()
-    header = (WEB / "header.html").read_text()
-    for page in OUT.glob("*.html"):
-        document = (page.read_text().replace("@HEADER@", header)
+    template = (WEB / "header.html").read_text()
+    for path, active in [("index.html", None), ("readme.html", "docs"), ("printing/index.html", "printing")]:
+        page = OUT / path
+        prefix = "../" if active == "printing" else "./"
+        header = template.replace("@ROOT@", prefix)
+        # The interactive viewer sets its current tab from the URL query.
+        if active:
+            tab = f'data-view="{active}"'
+            header = header.replace(tab, tab + ' aria-current="page"')
+        document = page.read_text()
+        if active == "printing":
+            styles = '\n    '.join(
+                f'<link rel="stylesheet" media="screen" href="../{name}.css?v={revision}">'
+                for name in ("site", "printing"))
+            document = document.replace("<!-- site-styles -->", styles)
+            # Keep the embedded viewer data and the rendering code at the same revision.
+            document = re.sub(r'((?:src|href)="assets/[^"]+\.(?:css|js))"', rf'\1?v={revision}"', document)
+        document = (document.replace("<!-- site-header -->", header)
                     .replace("@REPO@", REPO).replace("@SHA@", SHA).replace("@SHORT@", SHA[:7])
                     .replace("@VERSION@", revision).replace("@TOC@", toc).replace("@README@", body))
         page.write_text(document)

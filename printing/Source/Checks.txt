@@ -1,0 +1,183 @@
+00-Fit-tests.3mf 27 items, 0 warnings. Plate extents [211.52 219.2   34.65]
+Key 144 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Through 70 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Blind 87 layers, no free starts. Peak area beyond 0.216 mm offset 58.978 mm^2.
+Hex 92 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Carrier 216 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Socket 65 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Axles 30 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+01-Chassis/0 428 layers, no free starts. Peak area beyond 0.216 mm offset 129.0305 mm^2.
+02-Power-pod/0 385 layers, no free starts. Peak area beyond 0.216 mm offset 133.9951 mm^2.
+03-Frame-L/0 168 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+04-Frame-key/0 144 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+03-Frame-R/0 168 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+07-Camera/0 118 layers, no free starts. Peak area beyond 0.216 mm offset 27.8682 mm^2.
+08-Drill-seat/0 132 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+03-Steering-L/0 168 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+03-Steering-R/0 168 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+12-Carrier/0 216 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+White.3mf 2 items, 0 warnings. Plate extents [202.32 120.    68.6 ]
+Orange.3mf 5 items, 0 warnings. Plate extents [72.8  59.51 23.04]
+Gray-steering.3mf 7 items, 0 warnings. Plate extents [208.2  231.41  61.57]
+Gray-straight.3mf 3 items, 0 warnings. Plate extents [204.2  231.41  61.57]
+
+0.10 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+11-Swivel/0 104 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Matte-black.3mf 6 items, 0 warnings. Plate extents [157.74  99.74  27.6 ]
+06-09-Gray.3mf 2 items, 0 warnings. Plate extents [139.2   61.02  68.6 ]
+11-Gray.3mf 4 items, 0 warnings. Plate extents [124.    39.4   24.84]
+Test Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Mast/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+05-Wheel minimum over 73 angles 0.0945 mm
+06-Mast minimum over 73 angles 0.0945 mm
+09-Drill-rail minimum over 73 angles 0.0945 mm
+10-Auger minimum over 73 angles 0.097 mm
+11-Swivel minimum over 73 angles 0.0939 mm
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+No solid intersections at six steering poses and in the straight build.
+Full sweep excluding the mating face. Minimum cylinder margin 2.3 mm.
+Tire to carrier minimum over 72 roll angles 1.055 mm.
+Pin end Z=45.80, thrust land Z=54.00. Contact area 45.47 mm^2.
+
+0.20 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+11-Swivel/0 104 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Matte-black.3mf 6 items, 0 warnings. Plate extents [157.74  99.74  27.6 ]
+06-09-Gray.3mf 2 items, 0 warnings. Plate extents [139.2   61.02  68.6 ]
+11-Gray.3mf 4 items, 0 warnings. Plate extents [124.    39.4   24.84]
+Test Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Mast/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+05-Wheel minimum over 73 angles 0.1944 mm
+06-Mast minimum over 73 angles 0.1944 mm
+09-Drill-rail minimum over 73 angles 0.1944 mm
+10-Auger minimum over 73 angles 0.1969 mm
+11-Swivel minimum over 73 angles 0.1938 mm
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+No solid intersections at six steering poses and in the straight build.
+Full sweep excluding the mating face. Minimum cylinder margin 2.3 mm.
+Tire to carrier minimum over 72 roll angles 1.063 mm.
+Pin end Z=45.80, thrust land Z=54.00. Contact area 45.47 mm^2.
+
+0.30 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+11-Swivel/0 104 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Matte-black.3mf 6 items, 0 warnings. Plate extents [157.74  99.74  27.6 ]
+06-09-Gray.3mf 2 items, 0 warnings. Plate extents [139.2   61.02  68.6 ]
+11-Gray.3mf 4 items, 0 warnings. Plate extents [124.    39.4   24.84]
+Test Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Mast/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+05-Wheel minimum over 73 angles 0.2943 mm
+06-Mast minimum over 73 angles 0.2943 mm
+09-Drill-rail minimum over 73 angles 0.2943 mm
+10-Auger minimum over 73 angles 0.2968 mm
+11-Swivel minimum over 73 angles 0.2937 mm
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+No solid intersections at six steering poses and in the straight build.
+Full sweep excluding the mating face. Minimum cylinder margin 2.3 mm.
+Tire to carrier minimum over 72 roll angles 1.15 mm.
+Pin end Z=45.80, thrust land Z=54.00. Contact area 45.47 mm^2.
+
+0.40 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+11-Swivel/0 104 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Matte-black.3mf 6 items, 0 warnings. Plate extents [157.74  99.74  27.6 ]
+06-09-Gray.3mf 2 items, 0 warnings. Plate extents [139.2   61.02  68.6 ]
+11-Gray.3mf 4 items, 0 warnings. Plate extents [124.    39.4   24.84]
+Test Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Mast/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+05-Wheel minimum over 73 angles 0.3942 mm
+06-Mast minimum over 73 angles 0.3942 mm
+09-Drill-rail minimum over 73 angles 0.3942 mm
+10-Auger minimum over 73 angles 0.3968 mm
+11-Swivel minimum over 73 angles 0.3936 mm
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+No solid intersections at six steering poses and in the straight build.
+Full sweep excluding the mating face. Minimum cylinder margin 2.3 mm.
+Tire to carrier minimum over 72 roll angles 1.185 mm.
+Pin end Z=45.80, thrust land Z=54.00. Contact area 45.47 mm^2.
+
+0.50 mm
+05-Wheel/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Wheel/1 172 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+06-Mast/1 428 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+09-Drill-rail/1 87 layers, no free starts. Peak area beyond 0.216 mm offset 1.4903 mm^2.
+10-Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+10-Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+11-Swivel/0 104 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+11-Swivel/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+05-Matte-black.3mf 6 items, 0 warnings. Plate extents [157.74  99.74  27.6 ]
+06-09-Gray.3mf 2 items, 0 warnings. Plate extents [139.2   61.02  68.6 ]
+11-Gray.3mf 4 items, 0 warnings. Plate extents [124.    39.4   24.84]
+Test Mast/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Mast/1 155 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/0 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Hub/1 77 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/0 52 layers, no free starts. Peak area beyond 0.216 mm offset 0 mm^2.
+Test Auger/1 151 layers, no free starts. Peak area beyond 0.216 mm offset 0.0899 mm^2.
+05-Wheel minimum over 73 angles 0.4942 mm
+06-Mast minimum over 73 angles 0.4942 mm
+09-Drill-rail minimum over 73 angles 0.4942 mm
+10-Auger minimum over 73 angles 0.4967 mm
+11-Swivel minimum over 73 angles 0.4936 mm
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+Treads at Z=0.000 mm. Tire midplanes at Y=+/-88.400 mm.
+No solid intersections at six steering poses and in the straight build.
+Full sweep excluding the mating face. Minimum cylinder margin 2.3 mm.
+Tire to carrier minimum over 72 roll angles 1.279 mm.
+Pin end Z=45.80, thrust land Z=54.00. Contact area 45.47 mm^2.
+20 plates and 35 STLs passed. Geometric tests only. Check your actual print.

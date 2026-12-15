@@ -1,7 +1,7 @@
 name: Rover explorer
 on:
   push:
-    branches: [main, feature/rover-explorer-ci]
+    branches: [main, feature/rover-explorer-ci, feature/3d-printing]
   pull_request:
   workflow_dispatch:
 
@@ -24,13 +24,17 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
-      - name: Expand xacro, convert Collada visuals, package MuJoCo and render README
+      - name: Check the print guide scripts
+        run: |
+          node --check printing/assets/parts.js
+          node --check printing/assets/viewer.js
+      - name: Build the explorer, simulator, documentation and 3D printing downloads
         run: |
           npm ci --prefix web --ignore-scripts
           uv run --python 3.12 --with-requirements web/requirements.txt web/build.py
       - name: Test all drive presets with the packaged WebAssembly engine
         run: node web/test_drive.mjs
-      - name: Check the viewer, simulator and documentation in Chrome
+      - name: Test all five tabs and printing downloads in Chrome
         run: |
           export CHROME="$(command -v google-chrome)"
           uv run --python 3.12 --with playwright==1.62.0 web/test_site.py
@@ -42,7 +46,7 @@ jobs:
           path: .build-results/*.png
           include-hidden-files: true
           retention-days: 7
-      - name: Save a standalone preview
+      - name: Save a combined site preview
         if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
