@@ -84,8 +84,6 @@ export function viewport(course) {
   if (lunar) {
     rim.visible = false;
     sun.color.set(0xfff9f0);
-    scene.environmentIntensity = .075;
-    sky.intensity = .12;
   }
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -170,6 +168,9 @@ export function viewport(course) {
   let prepareView = () => {}, snapshot, sensorDirty = false;
   function illuminate(solar) {
     scene.userData.sun = solar;
+    scene.environmentIntensity = solar.fill ? .075 : 0;
+    sky.intensity = solar.fill ? .12 : 0;
+    scene.background.setHex(solar.fill ? 0x020306 : 0);
     offset.set(solar.east, solar.north, solar.up).multiplyScalar(65);
     sun.position.copy(origin).add(offset);
     sun.intensity = solar.daylight*3.6;
@@ -203,7 +204,7 @@ export function viewport(course) {
       sensor.position.fromArray(position);
       basis.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, 0, 0, 0, 1);
       sensor.quaternion.setFromRotationMatrix(basis);
-      prepareView(sensor);
+      prepareView(sensor, renderer);
       // The optical centre is ahead of the housing. Omit the rover and
       // inspection overlays from the outward-facing view.
       rover.visible = false;
@@ -251,7 +252,7 @@ export function viewport(course) {
       sensorDirty = false;
       snapshot();
     }
-    prepareView(camera);
+    prepareView(camera, renderer);
     if (context) renderer.render(scene, camera);
     else renderer.render(scene, camera, grid, markers, origin);
     compass(camera);

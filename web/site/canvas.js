@@ -28,15 +28,16 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
 
   // Rocks use the same packed material as WebGL. Project the Sun into the
   // local tangent frame at each vertex and sample the normal per pixel.
-  function basalt(rock, x, y, a, b, c, w, u, v, sunlight) {
-    const {width, height, data} = rock.map.image;
-    const offset = (Math.min(height-1, Math.max(0, Math.floor(y*height)))*width +
-                    (Math.floor(x*width) & (width-1)))*4;
+  function basalt(rock, offset, a, b, c, w, u, v, sunlight) {
     const n = rock.normalMap.image.data;
     const dx = (n[offset]-128)/127, dy = (n[offset+1]-128)/127, dz = (n[offset+2]-128)/127;
     const direct = dx*(a.tx*w+b.tx*u+c.tx*v) + dy*(a.ty*w+b.ty*u+c.ty*v) +
                    dz*(a.light*w+b.light*u+c.light*v);
-    return data[offset]*(.19 + .94*Math.sqrt(Math.max(0, direct)*sunlight));
+    return .19*lunar.fill + .94*Math.sqrt(Math.max(0, direct)*sunlight);
+  }
+
+  function channel(light, albedo, beam) {
+    return Math.sqrt(light*light + 255*albedo*beam/(1+beam));
   }
 
   // Interpolate depth and lighting in screen space. A depth buffer keeps
@@ -62,8 +63,10 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
         if (z >= depth[offset]) continue;
         depth[offset] = z;
         let light = 255 * (a.light*w + b.light*u + c.light*v);
+        let beam = 0, albedo = 255;
         if (soil || terrain) {
           const divisor = w*a.q + u*b.q + v*c.q;
+          beam = (w*a.beam+u*b.beam+v*c.beam)/divisor;
           let sunlight = lunar.daylight;
           if (terrain && sunlight) {
             sunlight *= terrainLight(terrain, (w*a.wx+u*b.wx+v*c.wx)/divisor,
@@ -74,13 +77,20 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
             const ty = (w*a.v + u*b.v + v*c.v)/divisor;
             if (soil) {
               const index = ((Math.floor(ty)&511)*512+(Math.floor(tx)&511))*4;
-              light = 255*Math.sqrt((.007+light/255*visibility(soil,tx,ty))*grain[index]/255);
-            } else light = basalt(rock, tx, ty, a, b, c, w, u, v, sunlight);
-          } else light = 255*.23 + light*Math.sqrt(sunlight);
+              albedo = grain[index];
+              light = 255*Math.sqrt((.007*lunar.fill+light/255*visibility(soil,tx,ty))*albedo/255);
+            } else {
+              const {width, height, data} = rock.map.image;
+              const i = (Math.min(height-1, Math.max(0, Math.floor(ty*height)))*width +
+                         (Math.floor(tx*width) & (width-1)))*4;
+              albedo = data[i];
+              light = albedo*basalt(rock, i, a, b, c, w, u, v, sunlight);
+            }
+          } else light = 255*.23*lunar.fill + light*Math.sqrt(sunlight);
         }
-        pixels[offset*4] = color.r*light;
-        pixels[offset*4+1] = color.g*light;
-        pixels[offset*4+2] = color.b*light;
+        pixels[offset*4] = color.r*(beam>0 ? channel(light,albedo,.025*beam) : light);
+        pixels[offset*4+1] = color.g*(beam>0 ? channel(light,albedo,.10*beam) : light);
+        pixels[offset*4+2] = color.b*(beam>0 ? channel(light,albedo,beam) : light);
         pixels[offset*4+3] = 255;
       }
     }
@@ -100,7 +110,9 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
 
   function drawMesh(mesh) {
     const soil = mesh.userData.surface;
-    if (!mesh.isMesh || (!soil && !mesh.material.isMeshStandardMaterial)) return;
+    if (!mesh.isMesh) return;
+    const emitter = mesh.material.userData.emitter;
+    if (!soil && !emitter && !mesh.material.isMeshStandardMaterial) return;
     const {attributes, index} = mesh.geometry;
     const grain = soil && mesh.material.map.image.data;
     const terrain = mesh.material.userData.terrain;
@@ -115,6 +127,10 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
       p.fromBufferAttribute(attributes.position, i);
       if (terrain) world.copy(p).applyMatrix4(mesh.matrixWorld);
       screen(p, mvp);
+      if (emitter) {
+        p.light = 1;
+        continue;
+      }
       if (soil || terrain) p.q = farFactor - p.z;
       if (terrain) {
         // Match the GPU's perspective-correct world position interpolation.
@@ -129,8 +145,12 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
       }
       if (soil) {
         p.light = attributes.color.getX(i);
+        p.beam = attributes.color.getY(i)*p.q;
       } else {
         normal.fromBufferAttribute(attributes.normal, i).applyNormalMatrix(normals);
+        if (terrain) {
+          p.beam = lunar.lamps.sample(world.x,world.y,world.z,normal.x,normal.y,normal.z)*p.q;
+        }
         if (rock) {
           tangent.fromBufferAttribute(attributes.tangent, i).applyNormalMatrix(normals);
           bitangent.crossVectors(normal,tangent).multiplyScalar(attributes.tangent.getW(i));
@@ -214,7 +234,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
           ctx.fill();
         }
       }
-      ctx.fillStyle = '#020306';
+      ctx.fillStyle = lunar.fill ? '#020306' : '#000';
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = 'source-over';
       return;

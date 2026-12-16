@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { rockField } from './rocks.js';
+import { frontLights, lampShader } from './lamps.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, regolith } from './solar.js';
 
 // The interior and MuJoCo share samples and triangle diagonals. Join the
@@ -62,7 +63,10 @@ function finesMap(slopes) {
     for (let i=0; i<pixels.length; i+=4) {
       const dot = slopes[i/2]*sun.east + slopes[i/2+1]*sun.north;
       const light = T.MathUtils.clamp(196 + dot*2.3*sun.daylight, 40, 255);
-      pixels[i] = pixels[i+1] = pixels[i+2] = light;
+      pixels[i] = light;
+      // Keep the local slopes for lights that move independently of the Sun.
+      pixels[i+1] = 128+slopes[i/2];
+      pixels[i+2] = 128+slopes[i/2+1];
       pixels[i+3] = 255;
     }
     map.needsUpdate = true;
@@ -148,12 +152,13 @@ function shadowField(z, {n, half, rocks}, lite) {
 
 // Only the directional Sun is occluded. Preserve fill light, material
 // response and the ordinary mesh shadows on rocks and moving rover parts.
-function receiveTerrainShadow(material, {heights, profile, grid, half, scale}) {
+function receiveTerrainShadow(material, {heights, profile, grid, half, scale}, lamps) {
   if (!heights) {
     material.userData.terrain = {profile, n:grid.n, half, scale};
     return;
   }
   material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, lamps.uniforms);
     shader.uniforms.terrainHorizon = {value:heights};
     shader.uniforms.terrainScale = {value:scale/grid.n};
     // 'transformed' includes the basalt displacement and the model matrix
@@ -162,6 +167,7 @@ function receiveTerrainShadow(material, {heights, profile, grid, half, scale}) {
       '#include <project_vertex>', `#include <project_vertex>
       terrainPoint = (modelMatrix * vec4(transformed, 1.)).xyz;`);
     shader.fragmentShader = `
+      ${lampShader}
       varying vec3 terrainPoint;
       uniform sampler2D terrainHorizon;
       uniform float terrainScale;
@@ -170,7 +176,9 @@ function receiveTerrainShadow(material, {heights, profile, grid, half, scale}) {
       vec2 rim = texture2D(terrainHorizon, terrainPoint.xy * terrainScale + .5).rg;
       float visibleSun = smoothstep(rim.x - max(rim.y, .001), rim.x, terrainPoint.z);
       reflectedLight.directDiffuse *= visibleSun;
-      reflectedLight.directSpecular *= visibleSun;`);
+      reflectedLight.directSpecular *= visibleSun;
+      reflectedLight.directDiffuse += diffuseColor.rgb *
+        lampLight(terrainPoint, inverseTransformDirection(normal, viewMatrix));`);
   };
 }
 
@@ -178,11 +186,12 @@ function receiveTerrainShadow(material, {heights, profile, grid, half, scale}) {
 // viewing angles. The camera can see a slope even when a smoothed vertex
 // normal points just beyond grazing. Clamping the emission cosine there
 // avoids black triangles on the skyline. Both cameras use this same pass.
-function surfaceMaterial(detail, field) {
+function surfaceMaterial(detail, field, lamps) {
   return new T.ShaderMaterial({
     lights:true,
     uniforms:{
       ...T.UniformsUtils.clone(T.UniformsLib.lights),
+      ...lamps.uniforms, fill:{value:1},
       grain:{value:detail.map}, visibility:{value:field.map},
       slopes:{value:slopeMap(field.grid, field.scale)},
       extent:{value:field.half}, scale:{value:field.scale/field.map.image.width},
@@ -207,10 +216,11 @@ function surfaceMaterial(detail, field) {
       #include <lights_pars_begin>
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
+      ${lampShader}
       varying vec3 surfacePoint, surfaceNormal;
       uniform vec4 solar;
       uniform sampler2D grain, visibility, slopes;
-      uniform float extent, scale;
+      uniform float extent, scale, fill;
       // Same Apollo 17 analogue as regolith() in solar.js.
       float H(float v) { return (1.+2.*v)/(1.+2.*v*sqrt(1.-.191)); }
       float regolith(float mu0, float mu, float phaseCos) {
@@ -234,7 +244,8 @@ function surfaceMaterial(detail, field) {
         float light = texture2D(visibility, localUV).r;
         light = mix(smoothstep(.15,.85,light), 1., edge);
         light *= solar.w;
-        float grain1 = texture2D(grain,xy/5.12).r;
+        vec3 fine = texture2D(grain,xy/5.12).rgb;
+        float grain1 = fine.r;
         float grain2 = texture2D(grain,mat2(.8,.6,-.6,.8)*xy/14.4).r;
         // Larger-scale fines take over as the centimetre map fades into
         // its mip levels. Rotate each band to break up repeated features.
@@ -242,8 +253,10 @@ function surfaceMaterial(detail, field) {
         float grain4 = texture2D(grain,xy/387.).r;
         float farField = smoothstep(19., 58., radius);
         float surface = grain1*(.68+.41*grain2) * mix(1., (.20+grain3)*(.37+.72*grain4), farField);
-        float value = .007 + .82*r/(.022+r) * light * getShadowMask();
-        gl_FragColor = vec4(vec3(1.,.985,.95)*value*surface, 1.);
+        float value = .007*fill + .82*r/(.022+r) * light * getShadowMask();
+        vec3 localNormal = normalize(n + vec3((fine.gb*255.-128.)*.003, 0.));
+        vec3 lamps = lampLight(surfacePoint, localNormal);
+        gl_FragColor = vec4((vec3(1.,.985,.95)*value + lamps)*surface, 1.);
         #include <colorspace_fragment>
       }`
   });
@@ -270,6 +283,7 @@ function canvasSoil(geometry, detail, field, base) {
       const mu = Math.max(.015, (n[k]*x + n[k+1]*y + n[k+2]*z)*inv);
       const r = regolith(mu0, mu, (east*x+north*y+up*z)*inv);
       tint.setX(i, .82*r/(.022+r)*proxyShade(p[k],p[k+1],p[k+2],sun,base));
+      tint.setY(i, sun.lamps.sample(p[k],p[k+1],p[k+2],n[k],n[k+1],n[k+2]));
     }
   }
   return {mesh, shade};
@@ -279,28 +293,40 @@ export function moonWorld(scene, config, samples, horizon, fines, basalt, base) 
   const {geometry, z} = landscape(config, samples, horizon);
   const detail = finesMap(fines);
   const field = shadowField(z, config, scene.lite);
-  const materials = new Set([rockField(scene, config.rocks, basalt)]);
+  const rocks = rockField(scene, config.rocks, basalt);
+  const lamps = frontLights(base, config.lenses, geometry, rocks, scene.lite);
+  const materials = new Set([rocks.material]);
   base.traverse(node => {
     if (node.isMesh && node.material.isMeshStandardMaterial) materials.add(node.material);
   });
-  for (const material of materials) receiveTerrainShadow(material, field);
+  for (const material of materials) receiveTerrainShadow(material, field, lamps);
   const canvas = scene.lite && canvasSoil(geometry, detail, field, base.position);
-  const ground = canvas ? canvas.mesh : new T.Mesh(geometry, surfaceMaterial(detail, field));
+  const ground = canvas ? canvas.mesh : new T.Mesh(geometry, surfaceMaterial(detail, field, lamps));
   scene.show(ground);
   ground.castShadow = false;
   const disc = new T.Mesh(new T.SphereGeometry(6000*Math.tan(.265*Math.PI/180), 16, 12),
                           new T.MeshBasicMaterial({color:0xfff9ee, toneMapped:false}));
   scene.show(disc);
   disc.castShadow = disc.receiveShadow = false;
-  let sun;
-  if (canvas) scene.onView(camera => canvas.shade(camera, sun));
-  return hour => {
-    sun = sunPosition(config.latitude, hour);
-    detail.shade(sun);
-    field.update(sun);
-    if (!canvas) ground.material.uniforms.solar.value.set(sun.east, sun.north, sun.up, sun.daylight);
-    disc.position.set(sun.east, sun.north, sun.up).multiplyScalar(6000);
-    disc.visible = sun.daylight > 0;
+  let sun, lastHour;
+  scene.onView((camera, renderer) => {
+    lamps.prepare(renderer);
+    if (canvas) canvas.shade(camera, sun);
+  });
+  return (hour, fill, enabled) => {
+    if (hour !== lastHour) {
+      sun = sunPosition(config.latitude, hour);
+      detail.shade(sun);
+      field.update(sun);
+      if (!canvas) ground.material.uniforms.solar.value.set(sun.east, sun.north, sun.up, sun.daylight);
+      disc.position.set(sun.east, sun.north, sun.up).multiplyScalar(6000);
+      disc.visible = sun.daylight > 0;
+      lastHour = hour;
+    }
+    sun.fill = fill;
+    sun.lamps = lamps;
+    lamps.set(enabled, sun.daylight);
+    if (!canvas) ground.material.uniforms.fill.value = Number(fill);
     scene.illuminate(sun);
     return sun;
   };
