@@ -1,6 +1,7 @@
 // Canvas 2D fallback for browsers without WebGL 2. Use the same Three.js scene,
 // camera and link transforms with the lower-detail meshes produced by gltfpack.
 import * as T from 'three';
+import { terrainLight } from './solar.js';
 
 export function canvasRenderer(canvas, axes, colors, sensor = false) {
   const ctx = canvas.getContext('2d');
@@ -27,20 +28,21 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
 
   // Rocks use the same packed material as WebGL. Project the Sun into the
   // local tangent frame at each vertex and sample the normal per pixel.
-  function basalt(rock, x, y, a, b, c, w, u, v) {
-    const {width, height, data} = rock.map.image;
-    const offset = (Math.min(height-1, Math.max(0, Math.floor(y*height)))*width +
-                    (Math.floor(x*width) & (width-1)))*4;
+  function basalt(rock, offset, a, b, c, w, u, v, sunlight) {
     const n = rock.normalMap.image.data;
     const dx = (n[offset]-128)/127, dy = (n[offset+1]-128)/127, dz = (n[offset+2]-128)/127;
     const direct = dx*(a.tx*w+b.tx*u+c.tx*v) + dy*(a.ty*w+b.ty*u+c.ty*v) +
                    dz*(a.light*w+b.light*u+c.light*v);
-    return data[offset]*(.19 + .94*Math.sqrt(Math.max(0, direct)*lunar.daylight));
+    return .19*lunar.fill + .94*Math.sqrt(Math.max(0, direct)*sunlight);
+  }
+
+  function channel(light, albedo, beam) {
+    return Math.sqrt(light*light + 255*albedo*beam/(1+beam));
   }
 
   // Interpolate depth and lighting in screen space. A depth buffer keeps
   // overlapping suspension parts correct even as the camera or joints move.
-  function triangle(a, b, c, color, grain, soil, rock) {
+  function triangle(a, b, c, color, grain, soil, rock, terrain) {
     if (a.z < -1 || b.z < -1 || c.z < -1 || a.z > 1 || b.z > 1 || c.z > 1) return;
     const left = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x)));
     const right = Math.min(width - 1, Math.floor(Math.max(a.x, b.x, c.x)));
@@ -61,18 +63,34 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
         if (z >= depth[offset]) continue;
         depth[offset] = z;
         let light = 255 * (a.light*w + b.light*u + c.light*v);
-        if (soil || rock) {
+        let beam = 0, albedo = 255;
+        if (soil || terrain) {
           const divisor = w*a.q + u*b.q + v*c.q;
-          const tx = (w*a.u + u*b.u + v*c.u)/divisor;
-          const ty = (w*a.v + u*b.v + v*c.v)/divisor;
-          if (soil) {
-            const index = ((Math.floor(ty)&511)*512+(Math.floor(tx)&511))*4;
-            light = 255*Math.sqrt((.007+light/255*visibility(soil,tx,ty))*grain[index]/255);
-          } else light = basalt(rock, tx, ty, a, b, c, w, u, v);
+          beam = (w*a.beam+u*b.beam+v*c.beam)/divisor;
+          let sunlight = lunar.daylight;
+          if (terrain && sunlight) {
+            sunlight *= terrainLight(terrain, (w*a.wx+u*b.wx+v*c.wx)/divisor,
+              (w*a.wy+u*b.wy+v*c.wy)/divisor, (w*a.wz+u*b.wz+v*c.wz)/divisor);
+          }
+          if (soil || rock) {
+            const tx = (w*a.u + u*b.u + v*c.u)/divisor;
+            const ty = (w*a.v + u*b.v + v*c.v)/divisor;
+            if (soil) {
+              const index = ((Math.floor(ty)&511)*512+(Math.floor(tx)&511))*4;
+              albedo = grain[index];
+              light = 255*Math.sqrt((.007*lunar.fill+light/255*visibility(soil,tx,ty))*albedo/255);
+            } else {
+              const {width, height, data} = rock.map.image;
+              const i = (Math.min(height-1, Math.max(0, Math.floor(ty*height)))*width +
+                         (Math.floor(tx*width) & (width-1)))*4;
+              albedo = data[i];
+              light = albedo*basalt(rock, i, a, b, c, w, u, v, sunlight);
+            }
+          } else light = 255*.23*lunar.fill + light*Math.sqrt(sunlight);
         }
-        pixels[offset*4] = color.r*light;
-        pixels[offset*4+1] = color.g*light;
-        pixels[offset*4+2] = color.b*light;
+        pixels[offset*4] = color.r*(beam>0 ? channel(light,albedo,.025*beam) : light);
+        pixels[offset*4+1] = color.g*(beam>0 ? channel(light,albedo,.10*beam) : light);
+        pixels[offset*4+2] = color.b*(beam>0 ? channel(light,albedo,beam) : light);
         pixels[offset*4+3] = 255;
       }
     }
@@ -81,7 +99,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
   const projection = new T.Matrix4(), mvp = new T.Matrix4(), normals = new T.Matrix3();
   const sun = new T.Vector3(4, -3, 6).normalize(), normal = new T.Vector3();
   const color = new T.Color(), points = [];
-  const tangent = new T.Vector3(), bitangent = new T.Vector3();
+  const tangent = new T.Vector3(), bitangent = new T.Vector3(), world = new T.Vector3();
   let lunar, farFactor;
   function screen(p, matrix) {
     p.applyMatrix4(matrix);
@@ -92,9 +110,12 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
 
   function drawMesh(mesh) {
     const soil = mesh.userData.surface;
-    if (!mesh.isMesh || (!soil && !mesh.material.isMeshStandardMaterial)) return;
+    if (!mesh.isMesh) return;
+    const emitter = mesh.material.userData.emitter;
+    if (!soil && !emitter && !mesh.material.isMeshStandardMaterial) return;
     const {attributes, index} = mesh.geometry;
     const grain = soil && mesh.material.map.image.data;
+    const terrain = mesh.material.userData.terrain;
     const rock = lunar && mesh.material.displacementMap && mesh.material;
     const count = attributes.position.count;
     mvp.multiplyMatrices(projection, mesh.matrixWorld);
@@ -103,17 +124,33 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     else color.copyLinearToSRGB(mesh.material.color);
     for (let i = 0; i < count; i++) {
       const p = points[i] ??= new T.Vector3();
-      screen(p.fromBufferAttribute(attributes.position, i), mvp);
+      p.fromBufferAttribute(attributes.position, i);
+      if (terrain) world.copy(p).applyMatrix4(mesh.matrixWorld);
+      screen(p, mvp);
+      if (emitter) {
+        p.light = 1;
+        continue;
+      }
+      if (soil || terrain) p.q = farFactor - p.z;
+      if (terrain) {
+        // Match the GPU's perspective-correct world position interpolation.
+        p.wx = world.x*p.q;
+        p.wy = world.y*p.q;
+        p.wz = world.z*p.q;
+      }
       if (soil || rock) {
-        p.q = farFactor - p.z;
         const size = soil ? 512 : 1;
         p.u = attributes.uv.getX(i)*size*p.q;
         p.v = attributes.uv.getY(i)*size*p.q;
       }
       if (soil) {
         p.light = attributes.color.getX(i);
+        p.beam = attributes.color.getY(i)*p.q;
       } else {
         normal.fromBufferAttribute(attributes.normal, i).applyNormalMatrix(normals);
+        if (terrain) {
+          p.beam = lunar.lamps.sample(world.x,world.y,world.z,normal.x,normal.y,normal.z)*p.q;
+        }
         if (rock) {
           tangent.fromBufferAttribute(attributes.tangent, i).applyNormalMatrix(normals);
           bitangent.crossVectors(normal,tangent).multiplyScalar(attributes.tangent.getW(i));
@@ -123,14 +160,14 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
           continue;
         }
         const direct = Math.max(0, normal.dot(sun));
-        p.light = lunar ? .23 + .92*Math.sqrt(direct*lunar.daylight) : .57 + .17*normal.z + .49*direct;
+        p.light = terrain ? .92*Math.sqrt(direct) : .57 + .17*normal.z + .49*direct;
       }
     }
     for (let i = 0; i < (index?.count ?? count); i += 3) {
       const a = index ? index.getX(i) : i;
       const b = index ? index.getX(i+1) : i+1;
       const c = index ? index.getX(i+2) : i+2;
-      triangle(points[a], points[b], points[c], color, grain, soil, rock);
+      triangle(points[a], points[b], points[c], color, grain, soil, rock, terrain);
     }
   }
 
@@ -197,7 +234,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
           ctx.fill();
         }
       }
-      ctx.fillStyle = '#020306';
+      ctx.fillStyle = lunar.fill ? '#020306' : '#000';
       ctx.fillRect(0, 0, width, height);
       ctx.globalCompositeOperation = 'source-over';
       return;

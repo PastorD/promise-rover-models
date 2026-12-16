@@ -37,9 +37,19 @@ The extractor verifies the SHA-256, projects offsets onto a 1,737.4 km lunar sph
 
 The Sun follows local hour angle at fixed −1.5° declination. Noon points north at about 6.08° elevation. The hour represents one twenty-fourth of a [lunar solar cycle](https://science.nasa.gov/resource/shadows-near-the-moons-south-pole/). The dial ignores date-specific libration, seasons and distant terrain occultation. An approximate solar disc, local terrain shadows and a dim display floor help interpret lighting. WebGL casts detailed rover and rock shadows. CPU view approximates them with simpler shapes.
 
-The lighting pass interpolates the 257 × 257 heights onto a 1025 × 1025 grid with a 6.25 cm spacing. It sweeps parallel rays along the solar direction, filters coverage across adjacent rays and samples the result per pixel in both the orbit and stereo cameras. The shadow field updates when the solar hour changes. WebGL also samples the terrain slopes per pixel.
+The lighting pass interpolates the 257 × 257 heights onto a 1025 × 1025 grid with a 6.25 cm spacing. It sweeps parallel rays along the solar direction and filters ground coverage across adjacent rays. Each ray also records the height at which sunlight clears the terrain and the width of the penumbra. Both cameras compare the world height of each visible rock or rover surface against this field. A rock can have a sunlit top and a shaded base. A moving wheel can drop into shadow while the mast remains lit. Only direct sunlight is blocked. The field updates when the solar hour changes. WebGL also samples the terrain slopes per pixel.
 
 The reduced Hapke radiance factor uses a two-lobed Henyey–Greenstein phase function, shadow-hiding opposition and approximate multiple scattering. It uses rounded [LROC WAC 566 nm](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_HAPKEPARAMMAP) Apollo 17 values from the [Blender project’s provenance](https://github.com/PastorD/lunar-terrain-blender/blob/main/lunar_terrain/data/hapke_provenance.json). The map stops short of the poles. The browser omits the full roughness correction and uses display exposure. Camera brightness is qualitative.
+
+### Night driving
+
+**Fill light** controls a faint ambient contribution on the soil, rocks and rover. **Front lights** switches the two lower front arrays together. Both controls start on. At midnight with both off, the scene is dark. The lidar overlay is independent of lighting.
+
+The build extracts the two nine-window arrays from the base link glass before mesh compression. Each beam starts at the centre of its array and follows the centre window normal, about 14° down. Steering, suspension motion and chassis attitude move the visible parts and their shadows. Tilting the mast changes the stereo view while the lamps remain fixed to the chassis.
+
+The chassis lamps use the [VIPER Visible Imaging System HazLight specifications, Beyer et al., 2022, p. 2](https://www.hou.usra.edu/meetings/lpsc2022/pdf/2466.pdf#page=2). Each blue 457 nm source is modelled at the published maximum of 32 W optical with a 100° full field. For continuous viewing the simulator omits the flight duty cycle. The reflector pattern is approximate. The simulation normalizes a circular cone with a smooth falloff from 35° to 50° off axis to 32 W. Surface irradiance includes incidence angle and inverse-square attenuation. A rendering cutoff fades the contribution from 18 to 22 m. The blue RGB colour, night exposure and material responses are illustrative.
+
+WebGL uses a 512 × 512 depth map for each beam. Both views share those maps until the chassis or front wheels move. Terrain, rocks and front wheels can block either lamp independently of sunlight. CPU view interpolates lamp brightness across triangles and omits lamp shadows. Lighting does not change physics or OS1 returns.
 
 ### Rock surfaces and performance
 
@@ -47,7 +57,7 @@ The low-Sun views in [MARE](https://raulcastar.me/mare/) and the pits and chippe
 
 WebGL selects meshes by apparent size. A nearby rock with radius at least 36 cm has 4,992 triangles. Distant rocks have 288. Canvas uses smaller meshes, applies the displacement at load time and samples the normal map while drawing. The original convex rock shapes remain in MuJoCo for contact and OS1 ray casting. Rendered edges and small cavities can differ from these simpler shapes.
 
-`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry, shadow sampling, map contents and rock triangle budgets. Chrome tests exercise all three environments, tilt, camera enlargement, night and noon, controls, focus loss, lidar and reset.
+`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry, shadow sampling, beam power, lamp alignment, map contents and rock triangle budgets. Chrome tests exercise all three environments, tilt, camera enlargement, night and noon, all four lighting combinations, controls, focus loss, lidar and reset.
 
 ## Rendering and deployment
 

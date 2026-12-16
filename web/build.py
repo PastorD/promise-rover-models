@@ -64,6 +64,11 @@ def geometry(robot):
     """Pack the referenced Z-up DAEs once. The browser applies URDF origins and scales."""
     scene = trimesh.Scene()
     nodes = {}
+    glass = robot.find("link[@name='base_link']/visual[@name='base_link_011']")
+    if glass is None or glass.find("geometry/mesh") is None:
+        raise ValueError("Missing the base_link_011 lamp glass visual")
+    glass_uri = glass.find("geometry/mesh").attrib["filename"]
+    lenses = []
     for mesh in robot.findall("link/visual/geometry/mesh"):
         uri = mesh.attrib["filename"]
         if uri in nodes:
@@ -74,6 +79,8 @@ def geometry(robot):
         doc = collada.Collada(str(path))
         if doc.assetInfo.upaxis != "Z_UP" or doc.assetInfo.unitmeter != 1:
             raise ValueError(f"{uri} must be Z up and in metres")
+        if uri == glass_uri:
+            lenses = front_lenses(glass, doc)
         nodes[uri] = []
         for geometry in doc.scene.objects("geometry"):
             for part in geometry.primitives():
@@ -98,7 +105,38 @@ def geometry(robot):
         raw = Path(folder) / "parts.glb"
         scene.export(raw)
         pack(raw, "parts.glb")
-    return nodes
+    return nodes, lenses
+
+
+def front_lenses(visual, doc):
+    """Extract both 3×3 front arrays before mesh compression or decimation."""
+    # The cyan glass mesh also contains the side and rear arrays. Retain
+    # the actual triangular facets so all eighteen windows light up in place.
+    triangles = np.concatenate([part.vertex[part.vertex_index] for g in doc.scene.objects("geometry")
+                                for part in g.primitives()])
+    x, y, z = triangles.mean(axis=1).T
+    scale = np.fromstring(visual.find("geometry/mesh").get("scale", "1 1 1"), sep=" ")
+    origin = visual.find("origin")
+    pose = origin.attrib if origin is not None else {}
+    rotation = trimesh.transformations.euler_matrix(*np.fromstring(pose.get("rpy", "0 0 0"), sep=" "))
+    offset = np.fromstring(pose.get("xyz", "0 0 0"), sep=" ")
+    lenses = []
+    for side in (1, -1):
+        panels = triangles[(x > .8) & (side*y > .35) & (z < -.08)]
+        if len(panels) != 18:
+            raise ValueError("Expected nine two-triangle windows per front lamp")
+        panels = (panels * scale) @ rotation[:3, :3].T + offset
+        # Follow the normal of the centre window in the existing housing.
+        centre = panels.mean(axis=(0, 1))
+        closest = np.linalg.norm(panels.mean(axis=1) - centre, axis=1).argmin()
+        a, b, c = panels[closest]
+        axis = np.cross(b-a, c-a)
+        if np.linalg.norm(axis) < 1e-12:
+            raise ValueError("Degenerate front lamp window")
+        axis /= np.linalg.norm(axis)
+        lenses.append(dict(vertices=panels.round(6).flatten().tolist(),
+                           origin=centre.round(6).tolist(), aim=axis.round(6).tolist()))
+    return lenses
 
 
 def presets():
@@ -275,7 +313,9 @@ def main():
     shutil.copytree(WEB / "site", OUT)
     dependencies()
     robot = expand()
-    manifest = dict(meshes=geometry(robot), presets=presets(), courses=physics(), lidar=lidar())
+    meshes, lenses = geometry(robot)
+    manifest = dict(meshes=meshes, presets=presets(), courses=physics(), lidar=lidar())
+    manifest["courses"]["moon"]["lenses"] = lenses
     pack(ROOT / "glb/promise.glb", "wheels.glb")
     revision = hashlib.sha256((OUT / "promise.urdf").read_bytes() + SHA.encode()).hexdigest()[:12]
     manifest["revision"] = revision

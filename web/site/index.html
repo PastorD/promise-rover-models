@@ -80,7 +80,12 @@
             <input id="hour" aria-label="Local solar hour" type="range" min="0" max="24" step=".25" value="10.5">
           </label>
           <div id="solar-angles"></div>
-          <p class="note">One cycle spans about 29.5 Earth days. Southern summer, with a faint fill light at night.</p>
+          <p class="note">Southern summer · One cycle spans about 29.5 Earth days.</p>
+          <div class="row lighting">
+            <label class="check"><input type="checkbox" id="fill-light" checked>Fill light</label>
+            <label class="check"><input type="checkbox" id="headlights" aria-describedby="lamp-spec" checked>Front lights</label>
+          </div>
+          <div id="lamp-spec" class="lamp-spec">VIPER HazLights · 457 nm · 2 × 32 W · 100°</div>
         </div>
         <div class="playbar"><button id="run" class="primary">Run simulation</button><button id="restart">Reset</button></div>
         <div class="row"><h3>Hold to drive</h3><output id="command"></output></div>

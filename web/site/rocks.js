@@ -96,7 +96,7 @@ export function rockField(scene, rocks, packed) {
     if (!cache.has(key)) cache.set(key, shape(columns, seed, material, scene.lite));
     return new T.Mesh(cache.get(key), material);
   }
-  rocks.forEach(([x, y, h, radius, angle], i) => {
+  const blocks = rocks.map(([x, y, h, radius, angle], i) => {
     const block = new T.LOD(), seed = i%8;
     const close = radius >= .36 ? 64 : radius >= .24 ? 44 : 32;
     block.addLevel(level(scene.lite ? Math.min(close, 36) : close, seed), 0);
@@ -106,5 +106,7 @@ export function rockField(scene, rocks, packed) {
     block.scale.setScalar(radius);
     block.rotation.z = angle;
     scene.show(block);
+    return block;
   });
+  return {material, blocks};
 }

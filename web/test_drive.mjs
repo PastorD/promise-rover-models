@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import load from '@mujoco/mujoco';
+import { Group, Vector3 } from 'three';
 import { manualCommand } from './site/controls.js';
+import { frontLights, radiantIntensity } from './site/lamps.js';
 import { rockField } from './site/rocks.js';
-import { sunPosition, sunlight, lightGrid, filterShadow, regolith } from './site/solar.js';
+import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
 import { createDrive } from './site/drive.js';
 
@@ -147,6 +149,37 @@ assert(bridge.data.qpos[0] > 20 && Math.abs(bridge.data.qpos[1]) < 1);
 console.log('Crossed both planks, approach, exit and staggered slopes');
 
 const moon = courses.moon, raw = asset('moon.bin');
+// Integrate the angular intensity over one hemisphere, in W/sr × sr.
+let power = 0;
+for (let i=0; i<10000; i++) power += radiantIntensity((i+.5)/10000)*2*Math.PI/10000;
+assert(Math.abs(power-32) < .001);
+assert.equal(radiantIntensity(Math.cos(50*Math.PI/180)), 0);
+assert(radiantIntensity(Math.cos(45*Math.PI/180)) > 0);
+assert.equal(moon.lenses.length, 2);
+const chassis = new Group();
+chassis.position.z = .92;
+const lamps = frontLights(chassis, moon.lenses, null, null, true);
+lamps.set(true, 0);
+lamps.prepare();
+for (const [i, panel] of chassis.children.entries()) {
+  assert.equal(panel.geometry.attributes.position.count, 9*2*3);
+  const p = lamps.uniforms.lampOrigin.value[i], axis = lamps.uniforms.lampAim.value[i];
+  assert(p.x > .8 && p.x < .9 && p.z > .72 && p.z < .8 && p.y*(1-2*i) > .35);
+  assert(axis.x > .95 && axis.z < -.2 && Math.abs(axis.y) < .03);
+}
+const lit = lamps.sample(3,0,0,0,0,1);
+assert(lit > lamps.sample(6,0,0,0,0,1) && lit > 0);
+assert.equal(lamps.sample(-3,0,0,0,0,1), 0);
+chassis.position.x = 2;
+chassis.rotation.set(0,.25,Math.PI/2,'ZYX');
+lamps.prepare();
+const hit = new Vector3(3,0,-.92).applyMatrix4(chassis.matrixWorld);
+const up = new Vector3(0,0,1).transformDirection(chassis.matrixWorld);
+assert(Math.abs(lamps.sample(...hit, ...up)-lit) < 1e-6);
+lamps.set(false, 0);
+assert.equal(lamps.sample(...hit, ...up), 0);
+assert(chassis.children.every(panel => !panel.visible));
+console.log('Both chassis lights, beam power, falloff and moving mounts passed');
 const heights = new Float32Array(raw.buffer, raw.byteOffset, raw.length/4);
 assert.equal(heights.length, moon.n**2);
 assert.equal(asset('horizon.bin').length, moon.rings.length * moon.ringSide * 4 * 4);
@@ -218,6 +251,22 @@ const ridge = new Float32Array(25);
 ridge[12] = 1;
 assert(sunlight(ridge, 5, .25, sun(6))[11] === 0);
 assert(sunlight(ridge, 5, .25, sun(18))[13] === 0);
+// A metre-high ridge with a 1:5 solar slope casts a shadow 95 cm high
+// at the next sample. Test a receiver crossing the edge and the penumbra.
+const testField = {profile:new Float32Array(50), n:5, half:.5, scale:4};
+function record(k, top, feather) {
+  testField.profile[2*k] = top;
+  testField.profile[2*k+1] = feather;
+}
+sunlight(ridge, 5, .25, {east:1, north:0, up:.2, daylight:1}, undefined, record);
+assert.equal(terrainLight(testField, -.25, 0, .9), 0);
+assert(Math.abs(terrainLight(testField, -.25, 0, .944)-.5) < .001);
+assert.equal(terrainLight(testField, -.25, 0, .96), 1);
+assert.equal(terrainLight(testField, -.375, 0, .93), 1);
+assert.equal(terrainLight(testField, -.25, .125, .6), 1);
+sunlight(ridge, 5, .25, sun(18), undefined, record);
+assert.equal(terrainLight(testField, -.25, 0, .9), 1);
+assert.equal(terrainLight(testField, .25, 0, .9), 0);
 assert(regolith(0,.4,.5) === 0 && regolith(.3,.3,1) > regolith(.3,.3,0));
 // A sub-cell shadow field must preserve heights and the orientation of
 // every contact node, including the boundary. Check a diagonal cast as well.

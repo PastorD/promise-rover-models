@@ -155,13 +155,14 @@ function solarControl(config, setHour) {
     config.longitude.toFixed(4) + '° E';
   $('hour').oninput = () => {
     const hour = $('hour').valueAsNumber;
-    const sun = setHour(hour);
+    const sun = setHour(hour, $('fill-light').checked, $('headlights').checked);
     const pad = v => String(v).padStart(2, '0');
     $('solar-time').textContent = pad(Math.floor(hour)) + ':' + pad(Math.round(hour%1 * 60));
     $('solar-angles').textContent = 'Azimuth ' + sun.azimuth.toFixed(1) + '° · Elevation ' +
       sun.elevation.toFixed(1) + '°';
   };
   $('hour').onpointerup = () => $('hour').blur();
+  $('fill-light').onchange = $('headlights').onchange = $('hour').oninput;
   $('hour').oninput();
 }
 

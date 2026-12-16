@@ -239,8 +239,35 @@ def smoke(page, url, cpu):
     ready()
     expect(locator("#course-note")).to_contain_text("Mons Mouton")
     expect(locator("#sun-controls")).to_be_visible()
+    fill, lamps = locator("#fill-light"), locator("#headlights")
+    expect(fill).to_be_checked()
+    expect(lamps).to_be_checked()
     day = camera_image()
     page.screenshot(path=results / (prefix + "moon.png"))
+    # At a 15° down tilt the first two rocks flank the stereo image.
+    # At 09:00 the left one is behind a rim while the right one is lit.
+    # Check inside both silhouettes, independently of the soil brightness.
+    locator("#pitch").fill("15")
+    def rock_peaks(hour):
+        locator("#hour").fill(hour)
+        return locator("#camera-image").evaluate("""async c => {
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const ctx = c.getContext('2d'), w = c.width, h = c.height;
+            function peak(x, y, width) {
+                const data = ctx.getImageData(x*w, y*h, width*w, .038*h).data;
+                let max = 0;
+                for (let i=0; i<data.length; i+=4) max = Math.max(max, data[i]);
+                return max;
+            }
+            return [peak(.06, .722, .05), peak(.82, .46, .035)];
+        }""")
+
+    left, right = rock_peaks("9")
+    assert left < 75 and right > 90, (left, right)
+    page.screenshot(path=results / (prefix + "moon-shadow.png"))
+    assert rock_peaks("14")[0] > 90
+    locator("#hour").fill("10.5")
+    locator("#pitch").fill("0")
     # Repeat the low mobile view across the crater rim at 10:30. The
     # ordinary perspective screenshot misses artifacts on the far slopes.
     page.set_viewport_size({"width": 394, "height": 756})
@@ -259,6 +286,37 @@ def smoke(page, url, cpu):
     locator("#hour").fill("0")
     expect(locator("#solar-angles")).to_contain_text("Elevation -3.1°")
     assert locator("#camera-image").screenshot() != day
+    # Sample the paused stereo feed after each switch, without moving the
+    # Sun or restarting the solver. Count lit and distinctly blue pixels.
+    locator("#pitch").fill("15")
+    def night_pixels():
+        return locator("#camera-image").evaluate("""async c => {
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            let lit = 0, blue = 0;
+            for (let i=0; i<data.length; i+=4) {
+                if (data[i]+data[i+1]+data[i+2] > 3) lit++;
+                if (data[i+2]-data[i] > 30) blue++;
+            }
+            return [lit,blue];
+        }""")
+
+    both, blue = night_pixels()
+    assert blue > 500
+    fill.uncheck()
+    expect(lamps).to_be_checked()
+    lit, blue = night_pixels()
+    assert 500 < blue <= lit < both
+    locator("#viewport").screenshot(path=results / (prefix + "moon-lamps.png"))
+    lamps.uncheck()
+    assert night_pixels() == [0, 0]
+    fill.check()
+    expect(lamps).not_to_be_checked()
+    lit, blue = night_pixels()
+    assert lit > 500 and blue == 0
+    lamps.check()
+    assert night_pixels()[1] > 500
+    locator("#pitch").fill("0")
     locator("#hour").fill("12")
     expect(locator("#solar-angles")).to_contain_text("Elevation 6.1°")
     locator("#lidar").check()
@@ -289,7 +347,8 @@ def smoke(page, url, cpu):
     }))""")
     printing(page, url, cpu, results, prefix)
     assert not errors, errors
-    print("Explorer, joint controls, frames, camera, MuJoCo courses, stereo camera, sunlight, GLB, README and 3D printing passed")
+    print("Explorer, joint controls, frames, camera, MuJoCo courses, stereo camera, sunlight, "
+          "lighting switches, GLB, README and 3D printing passed")
 
 
 if __name__ == "__main__":
