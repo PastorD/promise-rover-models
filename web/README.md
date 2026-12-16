@@ -21,7 +21,7 @@ The builder creates independent MJCF worlds for the ramp, bridge and Moon. It us
 
 The live inset takes its pose from MuJoCo’s `stereo_left` camera, its vertical field of view from `cam_fovy` and its aspect ratio from `cam_resolution`. The browser renders the Three.js scene at up to 640 × 360 (384 × 216 in CPU view), with a target cadence of 10 Hz in simulation time. The optical view excludes the point cloud and rover geometry. The pitch control sets the MJCF head servo while driving and positions the joint immediately while paused. It affects both sensors.
 
-`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor in the test courses. Group 3 rover proxies are excluded. On the Moon, grid traversal intersects the same SW–NE height-field triangles as MuJoCo and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on the Moon to make the shadows easier to see.
+`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor in the test courses. Group 3 rover proxies are excluded. On the Moon, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on the Moon to make the shadows easier to see.
 
 ## Lunar terrain and illumination
 
@@ -33,13 +33,38 @@ curl -fL https://pgda.gsfc.nasa.gov/data/LOLA_5mpp/Site20/Site20_final_adj_5mpp_
 uv run --with numpy --with pillow web/terrain.py .build-dem/Site20.tif
 ```
 
-The extractor verifies the SHA-256, projects offsets onto a 1,737.4 km lunar sphere and samples the south polar stereographic raster at pixel centers. Samples include the curvature correction. The 25 cm contact grid is a **simulation resolution**. Seeded bowls, raised rims with varying degradation, correlated roughness and convex blocks create local hazards. A short level start patch blends into the grade. The fine optical texture and distant landscape out to 4.75 km along the axes are visual only. The outer mesh uses 240 logarithmically spaced rings with 64 samples per side. Heavily eroded craters and roughness fade in beyond the driving patch. The browser loads `moon.bin` directly into the compiled model’s `hfield_data` in south-to-north order, so `moon.xml` alone has no relief. This is rigid terrain with no sinkage model.
+The extractor verifies the SHA-256, projects offsets onto a 1,737.4 km lunar sphere and samples the south polar stereographic raster at pixel centers. Samples include the curvature correction. The 25 cm base grid is a **simulation resolution**. Seeded bowls, raised rims with varying degradation, correlated roughness and convex blocks create local hazards. A short level start patch blends into the grade. The fine optical texture and distant landscape out to 4.75 km along the axes are visual only. The outer mesh uses 240 logarithmically spaced rings with 64 samples per side. Heavily eroded craters and roughness fade in beyond the driving patch. The browser loads `moon.bin` directly into the compiled model’s `hfield_data` in south-to-north order, so `moon.xml` alone has no relief. The browser adds the optional wheel–soil interaction described below.
 
 The Sun follows local hour angle at fixed −1.5° declination. Noon points north at about 6.08° elevation. The hour represents one twenty-fourth of a [lunar solar cycle](https://science.nasa.gov/resource/shadows-near-the-moons-south-pole/). The dial ignores date-specific libration, seasons and distant terrain occultation. An approximate solar disc, local terrain shadows and a dim display floor help interpret lighting. WebGL casts detailed rover and rock shadows. CPU view approximates them with simpler shapes.
 
 The lighting pass interpolates the 257 × 257 heights onto a 1025 × 1025 grid with a 6.25 cm spacing. It sweeps parallel rays along the solar direction and filters ground coverage across adjacent rays. Each ray also records the height at which sunlight clears the terrain and the width of the penumbra. Both cameras compare the world height of each visible rock or rover surface against this field. A rock can have a sunlit top and a shaded base. A moving wheel can drop into shadow while the mast remains lit. Only direct sunlight is blocked. The field updates when the solar hour changes. WebGL also samples the terrain slopes per pixel.
 
 The reduced Hapke radiance factor uses a two-lobed Henyey–Greenstein phase function, shadow-hiding opposition and approximate multiple scattering. It uses rounded [LROC WAC 566 nm](https://data.lroc.im-ldi.com/lroc/view_rdr/WAC_HAPKEPARAMMAP) Apollo 17 values from the [Blender project’s provenance](https://github.com/PastorD/lunar-terrain-blender/blob/main/lunar_terrain/data/hapke_provenance.json). The map stops short of the poles. The browser omits the full roughness correction and uses display exposure. Camera brightness is qualitative.
+
+### Deformable wheel tracks
+
+Choose **Lunar SCM** on the Moon course and drive forward. Select **Wheel tracks** in the camera menu to follow the track bed through turns. **Sinkage** shows the largest current penetration under a loaded wheel relative to the original surface. **Deepest rut** shows the largest permanent depression anywhere since reset. The latter can include the initial landing as the suspension settles. Both readings are in millimetres.
+
+The [soil contact model](site/soil.js) runs at the 2 ms MuJoCo step, independent of rendering. It reads each wheel cylinder's radius and width from the MJCF and samples its lower envelope against vertical soil columns about 10.4 mm apart. Wheel spin and the orientation of the axle determine the phase of 48 approximate curved grousers. This retains tread detail in a turn or a skid. Grouser relief (4 mm) and shoulder rounding (6 mm) are modelling choices.
+
+Each column stores permanent sinkage and, while loaded, tangential displacement. The loading model uses the Bekker–Wong pressure law with the following SI parameters from the [Lunar Sourcebook, table 9.14](https://www.lpi.usra.edu/publications/books/lunar_sourcebook/pdf/Chapter09.pdf#page=55) and [NASA's terramechanics white paper, table 1](https://ntrs.nasa.gov/api/citations/20220010732/downloads/Terramechanics_white_paper.pdf#page=7). The shear parameters are consistent with the [DARTS Lunar_soft reference](https://gitlab.com/darts_lab/modules/terramechanics/-/blob/b053d60add38e061424c901756bb239602b95f23/darts/terramechanics/assemblies/soil_mechanics.py#L136). [DARTS wheel contact](https://gitlab.com/darts_lab/modules/terramechanics/-/blob/b053d60add38e061424c901756bb239602b95f23/darts/terramechanics/models/bekker_terra_mechanics.cc) and the [Chrono SCM overview](https://sbel.wisc.edu/wp-content/uploads/sites/569/2018/05/TR-2017-01.pdf) informed this independent browser implementation.
+
+| Quantity | Value |
+|---|---|
+| Sinkage exponent n | 1 |
+| Cohesive modulus k_c | 1,400 N/m² |
+| Frictional modulus k_φ | 820,000 N/m³ |
+| Wheel–soil cohesion c | 170 Pa |
+| Friction angle φ | 35° |
+| Shear displacement length K | 0.018 m |
+
+For wheel width `b` and penetration `z` below undisturbed ground, the loading limit is `p = (k_c/b + k_φ) z`. Unloading and reloading follow a stiffer elastic line from the retained depth. When the loading limit is reached, the stored depth increases to `z − p/k_e`. Repeating the same penetration leaves the same rut. The elastic stiffness `k_e = 3.2 MPa/m` and normal damping `10 kPa·s/m` are numerical assumptions. Damping acts on the instantaneous force and cannot permanently deepen a rut on its own.
+
+Janosi–Hanamoto shear opposes accumulated contact slip `j` with magnitude `(c + p tan φ) (1 − exp(−|j|/K))`. Shear memory is limited to four K and resets on loss of contact. The simulator sums forces and moments about each wheel centre and supplies them between MuJoCo's `mj_step1` and `mj_step2`. Collision masks exclude duplicate wheel–ground forces. Rocks and non-wheel rover parts keep rigid contacts. **Rigid** restores the original height-field contacts for comparison.
+
+Only disturbed 25 cm cells need refined surface meshes. Both cameras, headlight shadows and the browser OS1 terrain raycaster share the retained depths. The Sun uses local rut slopes and the original large-scale horizon. The small-scale darkening of compacted soil is illustrative. Pausing, orbiting, changing lighting and revisiting a track preserve the soil. Reset, changing the soil model or reloading the course clears it.
+
+These are Apollo-era engineering estimates. Soil properties at Mons Mouton are uncertain. The model omits particle transport, berms, excavation and density variations. The native MuJoCo files and the separate Newton particle simulation are unchanged.
 
 ### Night driving
 
@@ -49,7 +74,7 @@ The build extracts the two nine-window arrays from the base link glass before me
 
 The chassis lamps use the [VIPER Visible Imaging System HazLight specifications, Beyer et al., 2022, p. 2](https://www.hou.usra.edu/meetings/lpsc2022/pdf/2466.pdf#page=2). Each blue 457 nm source is modelled at the published maximum of 32 W optical with a 100° full field. For continuous viewing the simulator omits the flight duty cycle. The reflector pattern is approximate. The simulation normalizes a circular cone with a smooth falloff from 35° to 50° off axis to 32 W. Surface irradiance includes incidence angle and inverse-square attenuation. A rendering cutoff fades the contribution from 18 to 22 m. The blue RGB colour, night exposure and material responses are illustrative.
 
-WebGL uses a 512 × 512 depth map for each beam. Both views share those maps until the chassis or front wheels move. Terrain, rocks and front wheels can block either lamp independently of sunlight. CPU view interpolates lamp brightness across triangles and omits lamp shadows. Lighting does not change physics or OS1 returns.
+WebGL uses a 512 × 512 depth map for each beam. Both views share those maps until the chassis, front wheels or tracked surface change. Terrain, rocks and front wheels can block either lamp independently of sunlight. CPU view interpolates lamp brightness across triangles and omits lamp shadows. Lighting does not change physics or OS1 returns.
 
 ### Rock surfaces and performance
 
@@ -57,7 +82,7 @@ The low-Sun views in [MARE](https://raulcastar.me/mare/) and the pits and chippe
 
 WebGL selects meshes by apparent size. A nearby rock with radius at least 36 cm has 4,992 triangles. Distant rocks have 288. Canvas uses smaller meshes, applies the displacement at load time and samples the normal map while drawing. The original convex rock shapes remain in MuJoCo for contact and OS1 ray casting. Rendered edges and small cavities can differ from these simpler shapes.
 
-`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry, shadow sampling, beam power, lamp alignment, map contents and rock triangle budgets. Chrome tests exercise all three environments, tilt, camera enlargement, night and noon, all four lighting combinations, controls, focus loss, lidar and reset.
+`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry, shadow sampling, beam power, lamp alignment, soil loading and unloading, retained tracks, range changes, rigid mode, map contents and rock triangle budgets. Chrome tests exercise all three environments, tilt, camera enlargement, night and noon, all four lighting combinations, the wheel tracks camera, soil switching, controls, focus loss, lidar and reset.
 
 ## Rendering and deployment
 

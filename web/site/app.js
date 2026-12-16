@@ -4,6 +4,7 @@ import { viewport } from './scene.js';
 import { addCourse } from './course.js';
 import { moonWorld } from './moon.js';
 import { terrainRay } from './heightfield.js';
+import { createSoil } from './soil.js';
 import { driveKeys } from './controls.js';
 import { asset, glb, read, robot } from './robot.js';
 
@@ -179,23 +180,26 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     $('course-note').textContent = 'Climb 56 cm, cross the two 4 m planks, then tackle staggered slopes.';
     $('objects').textContent = 'Bridge & slopes';
   }
+  const soil = lunar ? createSoil(config, heights) : null;
   if (lunar) {
-    solarControl(config, moonWorld(scene, config, heights, horizon, fines, basalt, base));
+    solarControl(config, moonWorld(scene, config, heights, horizon, fines, basalt, base, soil));
     $('objects').textContent = 'Rocks';
     $('lidar').checked = false;
     $('returns').textContent = 'Off';
   }
   // The single-thread build works on Pages without cross-origin isolation headers.
-  const drive = createDrive(await load(), xml, heights);
+  const drive = createDrive(await load(), xml, heights, soil);
   const {data, dt} = drive;
   const cameraTick = scene.stereo(drive.camera, base);
   const hfov = 2 * Math.atan(Math.tan(T.MathUtils.degToRad(drive.camera.fov/2)) * drive.camera.aspect);
   $('fov').textContent = Math.round(T.MathUtils.radToDeg(hfov)) + '° HFOV';
   const qpos = [...joints.values()].map(j => [j, drive.address(j.name)]);
   const rocker = drive.address('rocker_left_joint'), bogie = drive.address('bogie_left_joint');
-  const scanner = drive.scanner(lidar, rays, lunar ? terrainRay(config, heights) : undefined);
+  const scanner = drive.scanner(lidar, rays, lunar ? terrainRay(config, heights, soil) : undefined);
   const cloud = addCourse(scene, lunar ? [] : config, rays.length / 3);
-  window.addEventListener('pagehide', e => { if (!e.persisted) scanner.dispose(); });
+  window.addEventListener('pagehide', e => {
+    if (!e.persisted) { scanner.dispose(); drive.dispose(); }
+  });
   function scan(force = false) {
     if (!$('lidar').checked) return;
     const returns = scanner.update(force);
@@ -272,11 +276,11 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     base.position.fromArray(q);
     base.quaternion.set(q[4], q[5], q[6], q[3]);
     for (const [joint, adr] of qpos) joint.move(q[adr]);
-    scene.track(q[0], q[1], $('follow').checked, lunar ? q[2] - .92 : 0);
+    const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
+    scene.track(q[0], q[1], $('follow').checked, lunar ? q[2] - .92 : 0, euler.z);
     cameraTick(data.time, force);
     $('clock').textContent = data.time.toFixed(2) + ' s';
     $('position').textContent = q[0].toFixed(3) + ' / ' + q[1].toFixed(3);
-    const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
     $('heading').textContent = T.MathUtils.radToDeg(euler.z).toFixed(1) + '°';
     $('roll').textContent = T.MathUtils.radToDeg(euler.x).toFixed(1) + '°';
     $('stats').textContent = 'X ' + q[0].toFixed(2) + ' m · Roll ' + $('roll').textContent +
@@ -284,6 +288,14 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     $('articulation').textContent = T.MathUtils.radToDeg(q[rocker]).toFixed(1) + '° / ' +
       T.MathUtils.radToDeg(q[bogie]).toFixed(1) + '°';
     $('contacts').textContent = data.ncon;
+    if (soil) {
+      soil.flush();
+      const {sinkage, rut, loaded} = soil.stats;
+      $('soil-stats').textContent = $('soil').value === 'scm'
+        ? 'Sinkage ' + Math.round(1000*sinkage) + ' mm · Deepest rut ' + Math.round(1000*rut) + ' mm'
+        : 'Rigid surface · No wheel tracks';
+      $('contacts').textContent = data.ncon + ' rigid · ' + loaded + ' on soil';
+    }
     scan(force);
   }
   $('run').onclick = () => {
@@ -294,12 +306,13 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   $('restart').onclick = () => {
     atEdge = false;
     pause(true);
-    drive.reset();
+    drive.reset(lunar && $('soil').value === 'scm');
     tilt();
     accumulator = 0;
     display(true);
     $('home').click();
   };
+  if (soil) $('soil').onchange = () => $('restart').click();
   $('restart').click();
   return elapsed => {
     if (!running) return;

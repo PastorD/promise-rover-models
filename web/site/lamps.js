@@ -37,7 +37,7 @@ function shadowScene(ground, {material, blocks}, wheels) {
       scene.add(mesh);
     });
   }
-  return scene;
+  return {scene, depth};
 }
 
 function illuminator({vertices, origin, aim}, base, lite) {
@@ -81,6 +81,13 @@ export function frontLights(base, lenses, ground, rocks, lite) {
     uniforms.lampGain.value = enabled ? .012 + .48*(1-daylight)**2 : 0;
     for (const lamp of lamps) lamp.panel.visible = enabled;
   }
+  let terrainChanged = false;
+  function addSurface(geometry) {
+    if (lite) return;
+    const mesh = new T.Mesh(geometry, casters.depth);
+    casters.scene.add(mesh);
+    return mesh;
+  }
   function prepare(renderer) {
     if (!uniforms.lampGain.value) return;
     let changed = false;
@@ -90,7 +97,8 @@ export function frontLights(base, lenses, ground, rocks, lite) {
       last.copy(node.matrixWorld);
       changed = true;
     }
-    if (!changed) return;
+    if (!changed && !terrainChanged) return;
+    terrainChanged = false;
     for (const wheel of wheels) wheel.updateMatrixWorld(true);
     const previous = !lite && renderer.getRenderTarget();
     for (const lamp of lamps) {
@@ -102,7 +110,7 @@ export function frontLights(base, lenses, ground, rocks, lite) {
       camera.updateMatrixWorld();
       lamp.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       renderer.setRenderTarget(lamp.target);
-      renderer.render(casters, camera);
+      renderer.render(casters.scene, camera);
     }
     if (!lite) renderer.setRenderTarget(previous);
   }
@@ -123,7 +131,7 @@ export function frontLights(base, lenses, ground, rocks, lite) {
     }
     return sum*uniforms.lampGain.value;
   }
-  return {uniforms, set, prepare, sample};
+  return {uniforms, set, prepare, sample, addSurface, invalidate() { terrainChanged = true; }};
 }
 
 export const lampShader = `

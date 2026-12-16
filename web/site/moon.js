@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { rockField } from './rocks.js';
 import { frontLights, lampShader } from './lamps.js';
+import { trackSurface } from './tracks.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, regolith } from './solar.js';
 
 // The interior and MuJoCo share samples and triangle diagonals. Join the
@@ -200,12 +201,14 @@ function surfaceMaterial(detail, field, lamps) {
     vertexShader:`
       #include <common>
       #include <shadowmap_pars_vertex>
-      varying vec3 surfacePoint, surfaceNormal;
+      attribute vec3 rut;
+      varying vec3 surfacePoint, surfaceNormal, track;
       void main() {
         vec4 worldPosition = modelMatrix * vec4(position, 1.);
         vec3 transformedNormal = normalMatrix * normal;
         surfacePoint = worldPosition.xyz;
         surfaceNormal = normal;
+        track = rut;
         gl_Position = projectionMatrix * viewMatrix * worldPosition;
         #include <shadowmap_vertex>
       }`,
@@ -217,7 +220,7 @@ function surfaceMaterial(detail, field, lamps) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${lampShader}
-      varying vec3 surfacePoint, surfaceNormal;
+      varying vec3 surfacePoint, surfaceNormal, track;
       uniform vec4 solar;
       uniform sampler2D grain, visibility, slopes;
       uniform float extent, scale, fill;
@@ -236,7 +239,7 @@ function surfaceMaterial(detail, field, lamps) {
         vec2 localUV = xy*scale+.5;
         float edge = smoothstep(extent-1., extent, radius);
         vec2 slope = (texture2D(slopes, localUV).rg*255.-128.)/127.;
-        vec3 n = normalize(mix(vec3(slope,1.),surfaceNormal,edge));
+        vec3 n = normalize(mix(vec3(slope+track.xy,1.),surfaceNormal,edge));
         vec3 eye = normalize(cameraPosition - surfacePoint);
         float mu = max(.015, dot(n,eye));
         float mu0 = max(0., dot(n,solar.xyz));
@@ -253,6 +256,8 @@ function surfaceMaterial(detail, field, lamps) {
         float grain4 = texture2D(grain,xy/387.).r;
         float farField = smoothstep(19., 58., radius);
         float surface = grain1*(.68+.41*grain2) * mix(1., (.20+grain3)*(.37+.72*grain4), farField);
+        // Compaction darkens disturbed fines, including in diffuse fill.
+        surface *= 1.-.46*smoothstep(0.,.012,track.z);
         float value = .007*fill + .82*r/(.022+r) * light * getShadowMask();
         vec3 localNormal = normalize(n + vec3((fine.gb*255.-128.)*.003, 0.));
         vec3 lamps = lampLight(surfacePoint, localNormal);
@@ -264,14 +269,14 @@ function surfaceMaterial(detail, field, lamps) {
 
 // Canvas interpolates the view-dependent brightness and samples the same
 // fine visibility map in its pixel loop. Keep that work out of WebGL.
-function canvasSoil(geometry, detail, field, base) {
+function canvasSoil(geometry, detail, field, base, material) {
   const {position, normal} = geometry.attributes;
   const tint = new T.BufferAttribute(new Float32Array(position.count*3), 3);
   geometry.setAttribute('color', tint);
   const uv = new T.BufferAttribute(new Float32Array(position.count*2), 2);
   for (let k=0; k<position.count; k++) uv.setXY(k, position.getX(k)/5.12, position.getY(k)/5.12);
   geometry.setAttribute('uv', uv);
-  const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({map:detail.map}));
+  const mesh = new T.Mesh(geometry, material ?? new T.MeshBasicMaterial({map:detail.map}));
   mesh.userData.surface = field;
   function shade(camera, sun) {
     const {east, north, up} = sun;
@@ -289,7 +294,7 @@ function canvasSoil(geometry, detail, field, base) {
   return {mesh, shade};
 }
 
-export function moonWorld(scene, config, samples, horizon, fines, basalt, base) {
+export function moonWorld(scene, config, samples, horizon, fines, basalt, base, soil) {
   const {geometry, z} = landscape(config, samples, horizon);
   const detail = finesMap(fines);
   const field = shadowField(z, config, scene.lite);
@@ -302,6 +307,11 @@ export function moonWorld(scene, config, samples, horizon, fines, basalt, base) 
   for (const material of materials) receiveTerrainShadow(material, field, lamps);
   const canvas = scene.lite && canvasSoil(geometry, detail, field, base.position);
   const ground = canvas ? canvas.mesh : new T.Mesh(geometry, surfaceMaterial(detail, field, lamps));
+  if (!canvas) {
+    geometry.setAttribute('rut', new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3));
+  }
+  const shadeTracks = trackSurface(soil,ground,config,lamps,canvas ?
+    g => canvasSoil(g, detail, field, base.position, ground.material) : null);
   scene.show(ground);
   ground.castShadow = false;
   const disc = new T.Mesh(new T.SphereGeometry(6000*Math.tan(.265*Math.PI/180), 16, 12),
@@ -311,7 +321,10 @@ export function moonWorld(scene, config, samples, horizon, fines, basalt, base) 
   let sun, lastHour;
   scene.onView((camera, renderer) => {
     lamps.prepare(renderer);
-    if (canvas) canvas.shade(camera, sun);
+    if (canvas) {
+      canvas.shade(camera, sun);
+      shadeTracks(camera, sun);
+    }
   });
   return (hour, fill, enabled) => {
     if (hour !== lastHour) {

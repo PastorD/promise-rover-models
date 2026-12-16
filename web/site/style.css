@@ -170,7 +170,9 @@ article th {background:#202730}
 .courses a[aria-current] {color:var(--accent);background:#362a22;border-color:#c1824c}
 #sun-controls {border-block:1px solid var(--line)}
 #sun-controls .field {margin-bottom:0}
-#solar-angles,.camera-fov,.lamp-spec {font:12px var(--mono);color:#b8c6d4}
+#solar-angles,.camera-fov,.lamp-spec,#soil-stats {font:12px var(--mono);color:#b8c6d4}
+#sun-controls .soil {border-top:1px solid var(--line);padding:10px 0}
+#soil-stats {color:#efbb82}
 #sun-controls .lighting {gap:6px 20px;flex-wrap:wrap;border-top:1px solid var(--line)}
 .lamp-spec {font-size:11px;padding-bottom:12px;line-height:1.5}
 #feed {

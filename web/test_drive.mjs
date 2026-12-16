@@ -7,6 +7,7 @@ import { frontLights, radiantIntensity } from './site/lamps.js';
 import { rockField } from './site/rocks.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
+import { createSoil, lunarSoil, subdivisions } from './site/soil.js';
 import { createDrive } from './site/drive.js';
 
 const asset = file => readFileSync(new URL('../.build-pages/' + file, import.meta.url));
@@ -242,6 +243,74 @@ assert(rover.data.qpos[0] > 12 && rover.data.ncon > 0 && motion > .04);
 compareLidar();
 native.dispose();
 fast.dispose();
+
+// In the deformable mode only wheel-ground contact is supplied by SCM.
+const soil = createSoil(moon,heights);
+const scm = createDrive(mj,asset('moon.xml').toString(),heights,soil);
+const terrain = terrainRay(moon,heights,soil);
+scm.reset();
+scm.setPose(byAngle(0));
+const initial = scm.data.qpos.slice();
+function press(z) {
+  scm.data.qpos.set(initial);
+  scm.data.qpos[2] = z;
+  scm.data.qvel.fill(0);
+  scm.step(0);
+  return {...soil.stats};
+}
+const first = press(.887), deep = press(.879);
+assert(first.loaded === 6 && first.load > 0 && deep.load > first.load);
+const residual = 1-(lunarSoil.kPhi+lunarSoil.kc/.34)/lunarSoil.elastic;
+assert(Math.abs(deep.rut/deep.sinkage-residual) < .001);
+assert.equal(press(.92).load, 0);
+assert.equal(press(.887).load, 0, 'The same pose clears the previously compacted soil');
+const repeat = press(.879);
+assert(Math.abs(deep.load-repeat.load)<.1 && deep.rut === repeat.rut);
+assert(press(.865).rut > deep.rut);
+
+function advance(speed,seconds) {
+  for (let i=0; i<Math.round(seconds/scm.dt); i++) scm.step(speed);
+  assert(scm.data.qpos.every(Number.isFinite));
+}
+scm.reset();
+advance(0,3);
+const settled = soil.stats.rut;
+advance(0,2);
+assert(Math.abs(soil.stats.load-900.55*1.62)<15 && soil.stats.loaded === 6);
+assert.equal(scm.data.ncon,0,'No duplicate rigid ground reactions');
+assert(Math.abs(soil.stats.rut-settled)<1e-5 && Math.abs(scm.data.qpos[0])<.01);
+
+// Ranges change inside both tracks, including across tile boundaries.
+function depression(x,y,dx=0) {
+  const from = [x,y,1], ray = [dx,0,-1];
+  return terrain(from,ray,0,3)-field(from,ray,0,3);
+}
+scm.reset();
+advance(.8,5);
+assert(scm.data.qpos[0]>2 && scm.data.qpos[0]<3.5);
+const leftRut = depression(0,1.0625);
+assert(leftRut>.003 && leftRut<.04 && depression(0,-1.0625)>.003);
+assert.equal(depression(0,0),0);
+for (const sign of [-1,1]) assert(depression(sign*.25,1.0625,-sign*.25)>.003);
+const row = (moon.n-1)/2;
+for (const patch of [soil.patches[(row+4)*(moon.n-1)+row],soil.patches[(row+4)*(moon.n-1)+row-1]]) {
+  assert(patch && patch.length === (subdivisions+1)**2);
+}
+const path = Array.from({length:80}, (_,i) => depression((i-40)*soil.step,1.0625));
+assert(Math.max(...path)-Math.min(...path)>.001, 'Tread relief should survive repeated passes');
+advance(.8,1);
+assert.equal(depression(0,1.0625),leftRut);
+scm.reset(false);
+assert.equal(depression(0,1.0625),0);
+advance(.8,1);
+assert(scm.data.ncon > 0 && soil.stats.rut === 0 && !soil.patches.some(Boolean));
+scm.reset(true);
+scm.setPose(byAngle(null));
+advance(.5,4);
+assert(heading(scm.data.qpos)>1 && Math.hypot(...scm.data.qpos.slice(0,2))<.25);
+assert(soil.stats.rut>0);
+scm.dispose();
+console.log('SCM load, reloading, persistent wheel tracks, lidar, reset, rigid mode and pivot passed');
 
 const sun = hour => sunPosition(moon.latitude, hour);
 assert(sun(6).east > .99 && sun(18).east < -.99);
