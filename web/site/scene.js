@@ -51,6 +51,7 @@ export function viewport(course) {
   if (lunar) {
     scene.background = new T.Color(0x020306);
     $('grid').hidden = true;
+    $('angle').add(new Option('Wheel tracks','tracks'),1);
   }
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, canvas);
@@ -101,11 +102,24 @@ export function viewport(course) {
   sun.shadow.camera.updateProjectionMatrix();
   let dirty = true;
   const redraw = () => { dirty = true; };
-  let elevation = 0;
+  let elevation = 0, yaw = 0;
   const origin = new T.Vector3(0, 0, .68);
   const angles = {iso:lunar ? [-8,5,3.2] : bridge ? [-9,6,6] : driving ? [-5,8,6.5] : [4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
                   left:[0,1,0], right:[0,-1,0]};
+  // Look over the ruts toward the back of the rover, including on turns.
+  function trackView() {
+    controls.target.set(-1.55,0,-.44).applyAxisAngle(camera.up,yaw).add(origin);
+    camera.position.set(-4.2,-2.6,3.4).setLength(Math.max(5.4,5.7/camera.aspect))
+      .applyAxisAngle(camera.up,yaw).add(controls.target);
+    controls.update();
+    $('angle').value = 'tracks';
+    redraw();
+  }
   function home(angle = 'iso') {
+    if (angle === 'tracks') {
+      origin.z = .68 + elevation;
+      return trackView();
+    }
     const courseView = driving && angle === 'iso';
     const distance = courseView ? Math.max(bridge ? 13 : 9.5, (bridge ? 16 : 13.3) / camera.aspect)
                                 : Math.max(angle === 'top' ? 6.7 : 5.92, 6.7 / camera.aspect);
@@ -271,15 +285,17 @@ export function viewport(course) {
     }
   }
 
-  function track(x, y, follow, height = 0) {
+  function track(x, y, follow, height = 0, heading = 0) {
     const next = new T.Vector3(x, y, origin.z + height - elevation);
     elevation = height;
+    yaw = heading;
     if (follow) {
       const delta = next.clone().sub(origin);
       camera.position.add(delta);
       controls.target.add(delta);
     }
     origin.copy(next);
+    if (follow && $('angle').value === 'tracks') trackView();
     sun.target.position.copy(origin);
     sun.position.copy(origin).add(offset);
     grid.position.set(Math.round(x/10)*10, Math.round(y/10)*10, 0);

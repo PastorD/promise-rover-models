@@ -1,5 +1,5 @@
 // The browser and numerical tests share the same MuJoCo WebAssembly instance per drive.
-export function createDrive(mj, xml, heights) {
+export function createDrive(mj, xml, heights, soil) {
   const model = mj.MjModel.from_xml_string(xml);
   if (model.nhfield) {
     if (heights?.length !== model.nhfielddata) throw new Error('Missing or invalid lunar height field');
@@ -20,6 +20,8 @@ export function createDrive(mj, xml, heights) {
   const servo = id(mj.mjtObj.mjOBJ_ACTUATOR, 'head_pitch_joint_servo');
   const tilt = id(mj.mjtObj.mjOBJ_JOINT, 'head_pitch_joint');
   const [width, height] = model.cam_resolution.subarray(2*camera, 2*camera+2);
+  const contact = soil?.bind(mj, model, data, id);
+  let deformable = Boolean(contact);
   let wheels, steer, limit, spinning, velocity = 0;
   return {
     data, dt,
@@ -54,12 +56,16 @@ export function createDrive(mj, xml, heights) {
       }
     },
     setGravity(value) { options.gravity[2] = -value; },
+    dispose() { contact?.dispose(); },
     address(name) { return model.jnt_qposadr[id(mj.mjtObj.mjOBJ_JOINT, name)]; },
     scanner(config, rays, fieldRay) {
       return createScanner(mj, model, data, id(mj.mjtObj.mjOBJ_SITE, config.frame),
                            id(mj.mjtObj.mjOBJ_GEOM, 'ground'), config, rays, fieldRay);
     },
-    reset() {
+    reset(useSoil = deformable) {
+      deformable = Boolean(contact && useSoil);
+      contact?.enable(deformable);
+      soil?.reset();
       velocity = 0;
       mj.mj_resetData(model, data);
       mj.mj_forward(model, data);
@@ -73,7 +79,11 @@ export function createDrive(mj, xml, heights) {
       const ctrl = data.ctrl;
       for (const [index, omega] of wheels) ctrl[index] = omega * velocity / .10;
       for (const [index, angle] of steer) ctrl[index] = angle;
-      mj.mj_step(model, data);
+      if (deformable) {
+        mj.mj_step1(model, data);
+        contact.apply();
+        mj.mj_step2(model, data);
+      } else mj.mj_step(model, data);
     }
   };
 }

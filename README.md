@@ -38,9 +38,11 @@ Pick a course in [MuJoCo](https://pastord.github.io/promise-rover-models/?view=m
 
 Tap **Stereo L** to enlarge the left mast camera. **Head tilt** aims the camera and lidar together. The head starts 12° down on the two test courses and level on the Moon. Orbit and zoom operate the external camera independently.
 
+On the Moon, **Lunar SCM** lets all six wheels compress the soil. Select **Wheel tracks** in the camera menu and drive or pivot to see the tread marks. The wheels respond to the ruts on later passes, and the lidar measures them. **Sinkage** shows current wheel penetration and **Deepest rut** shows the largest permanent depression, both in millimetres. **Reset** clears the tracks. Choosing **Rigid** restarts the course with its original surface. See the [soil model and Apollo reference parameters](web/README.md#deformable-wheel-tracks).
+
 On the Moon, **Fill light** and **Front lights** start on and work independently. Set **Local solar hour** to 00:00, turn off **Fill light** and tilt the head 15° down to see the two steady blue beams in **Stereo L**. The lamps follow the chassis and use [VIPER HazLight specifications](https://www.hou.usra.edu/meetings/lpsc2022/pdf/2466.pdf#page=2) of 457 nm, up to 32 W of optical power each and a 100° field.
 
-The Moon course uses the [Mons Mouton regional preset](https://github.com/PastorD/lunar-terrain-blender/blob/main/POLAR_SITES.md) at 85.42088° S, 31.62180° E. [NASA’s adjusted LOLA Site20 data](https://pgda.gsfc.nasa.gov/products/78) supplies the larger landforms. Smaller craters, rocks and surface roughness are synthetic. Rocks use shared color, normal and displacement maps, with more triangles for large nearby rocks. Contacts and lidar use the original convex rock shapes. The soil is rigid. A simplified Hapke model uses Apollo 17 parameters as an analogue. The 24-hour dial spans one lunar solar day, about 29.5 Earth days. It assumes southern summer with a fixed subsolar latitude of −1.5°. This is an illustrative lighting study. See [terrain and camera notes](web/README.md) for assumptions and sources.
+The Moon course uses the [Mons Mouton regional preset](https://github.com/PastorD/lunar-terrain-blender/blob/main/POLAR_SITES.md) at 85.42088° S, 31.62180° E. [NASA’s adjusted LOLA Site20 data](https://pgda.gsfc.nasa.gov/products/78) supplies the larger landforms. Smaller craters, rocks and surface roughness are synthetic. Rocks use shared color, normal and displacement maps, with more triangles for large nearby rocks. Contacts and lidar use the original convex rock shapes. A simplified Hapke model uses Apollo 17 parameters as an analogue. The 24-hour dial spans one lunar solar day, about 29.5 Earth days. It assumes southern summer with a fixed subsolar latitude of −1.5°. This is an illustrative lighting study. See [terrain and camera notes](web/README.md) for assumptions and sources.
 
 | Hold these keys or the on-screen buttons | Command |
 |---|---|
@@ -110,7 +112,7 @@ Use Git LFS for the GLB, Blender and USD binaries (`git lfs install` and `git lf
 | Drill | TRIDENT is fixed in the stowed driving pose; deployment and drilling are not simulated |
 | Estimated mass | 900.55 kg total; editable, not an asserted PROMISE flight mass |
 | Dynamics | Estimated inertias, limits, damping, gains and friction; smooth-cylinder wheel contact |
-| Terrain | Rigid flat ground; no granular regolith, sinkage, soil shear or tread-resolved contact |
+| Terrain | The base model uses rigid ground. The browser Moon course adds deformable soil and the separate Newton example uses particles. |
 
 The published picture in the supplied Google link shows the drill deployed. The delivered driving configuration follows the stowed drill in NASA's interactive model. NASA's model is a visualization: its geometry is used as published, and no unprovided engineering dimensions are represented as measured flight values.
 

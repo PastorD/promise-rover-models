@@ -239,6 +239,9 @@ def smoke(page, url, cpu):
     ready()
     expect(locator("#course-note")).to_contain_text("Mons Mouton")
     expect(locator("#sun-controls")).to_be_visible()
+    expect(locator("#soil")).to_have_value("scm")
+    blank_soil = "Sinkage 0 mm · Deepest rut 0 mm"
+    expect(locator("#soil-stats")).to_have_text(blank_soil)
     fill, lamps = locator("#fill-light"), locator("#headlights")
     expect(fill).to_be_checked()
     expect(lamps).to_be_checked()
@@ -319,6 +322,24 @@ def smoke(page, url, cpu):
     locator("#pitch").fill("0")
     locator("#hour").fill("12")
     expect(locator("#solar-angles")).to_contain_text("Elevation 6.1°")
+    # Drive with both renderers. Pause to inspect the tracks left behind the
+    # rear wheels, then confirm that changing the model clears the history.
+    locator("#angle").select_option("tracks")
+    locator("#run").click()
+    page.wait_for_function("parseFloat(document.getElementById('position').textContent) > 1.0")
+    locator("#run").click()
+    expect(locator("#run")).to_have_text("Run simulation")
+    expect(locator("#soil-stats")).not_to_contain_text("Deepest rut 0 mm")
+    rut_readout = locator("#soil-stats").text_content()
+    expect(locator("#angle")).to_have_value("tracks")
+    locator("#hour").fill("10.5")
+    expect(locator("#soil-stats")).to_have_text(rut_readout)
+    locator("#viewport").screenshot(path=results / (prefix + "moon-tracks.png"))
+    locator("#soil").select_option("rigid")
+    expect(locator("#clock")).to_have_text("0.00 s")
+    expect(locator("#soil-stats")).to_contain_text("No wheel tracks")
+    locator("#soil").select_option("scm")
+    expect(locator("#soil-stats")).to_have_text(blank_soil)
     locator("#lidar").check()
     expect(locator("#returns")).to_contain_text("hits")
     if cpu:
@@ -327,6 +348,7 @@ def smoke(page, url, cpu):
         page.keyboard.up("w")
         locator("#restart").click()
         expect(locator("#clock")).to_have_text("0.00 s")
+        expect(locator("#soil-stats")).to_have_text(blank_soil)
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=results / (prefix + "moon-mobile.png"))
@@ -348,7 +370,7 @@ def smoke(page, url, cpu):
     printing(page, url, cpu, results, prefix)
     assert not errors, errors
     print("Explorer, joint controls, frames, camera, MuJoCo courses, stereo camera, sunlight, "
-          "lighting switches, GLB, README and 3D printing passed")
+          "lighting switches, deformable soil, GLB, README and 3D printing passed")
 
 
 if __name__ == "__main__":

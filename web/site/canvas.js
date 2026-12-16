@@ -77,7 +77,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
             const ty = (w*a.v + u*b.v + v*c.v)/divisor;
             if (soil) {
               const index = ((Math.floor(ty)&511)*512+(Math.floor(tx)&511))*4;
-              albedo = grain[index];
+              albedo = grain[index]*(w*a.reflectance+u*b.reflectance+v*c.reflectance)/divisor;
               light = 255*Math.sqrt((.007*lunar.fill+light/255*visibility(soil,tx,ty))*albedo/255);
             } else {
               const {width, height, data} = rock.map.image;
@@ -146,6 +146,8 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
       if (soil) {
         p.light = attributes.color.getX(i);
         p.beam = attributes.color.getY(i)*p.q;
+        const depth = attributes.rut?.getZ(i) ?? 0;
+        p.reflectance = (1-.46*T.MathUtils.smoothstep(depth,0,.012))*p.q;
       } else {
         normal.fromBufferAttribute(attributes.normal, i).applyNormalMatrix(normals);
         if (terrain) {

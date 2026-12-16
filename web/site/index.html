@@ -86,6 +86,14 @@
             <label class="check"><input type="checkbox" id="headlights" aria-describedby="lamp-spec" checked>Front lights</label>
           </div>
           <div id="lamp-spec" class="lamp-spec">VIPER HazLights · 457 nm · 2 × 32 W · 100°</div>
+          <label class="row soil">Soil model
+            <select id="soil" aria-describedby="soil-note">
+              <option value="scm">Lunar SCM</option>
+              <option value="rigid">Rigid</option>
+            </select>
+          </label>
+          <div id="soil-stats" title="Current maximum wheel sinkage and deepest permanent rut since reset"></div>
+          <p class="note" id="soil-note">Try the <b>Wheel tracks</b> camera. Reset or change soil to clear tracks.</p>
         </div>
         <div class="playbar"><button id="run" class="primary">Run simulation</button><button id="restart">Reset</button></div>
         <div class="row"><h3>Hold to drive</h3><output id="command"></output></div>
