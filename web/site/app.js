@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { createDrive } from './drive.js';
+import { wheelForces } from './forces.js';
 import { viewport } from './scene.js';
 import { addCourse } from './course.js';
 import { moonWorld } from './moon.js';
@@ -175,14 +176,13 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   const [{default: load}, xml, rays, heights, horizon, fines, basalt] = await Promise.all([
     import('./vendor/mujoco.js'), read(course === 'ramp' ? 'dynamics.xml' : course + '.xml'),
     binary('os1.bin'), (lunar || field) && binary(course+'.bin'), lunar && binary('horizon.bin'),
-    lunar && binary('fines.bin', Int8Array), lunar && binary('basalt.bin', Uint8Array)
+    lunar && binary('fines.bin', Int8Array), (lunar || field) && binary('basalt.bin', Uint8Array)
   ]);
   if (course === 'bridge') {
     $('course-note').textContent = 'Climb 56 cm, cross the two 4 m planks, then tackle staggered slopes.';
     $('objects').textContent = 'Bridge & slopes';
   }
   const soil = heights ? createSoil(config, heights) : null;
-  const start = field && playgroundWorld(scene, config, heights, soil);
   if (lunar) {
     solarControl(config, moonWorld(scene, config, heights, horizon, fines, basalt, base, soil));
     $('objects').textContent = 'Rocks';
@@ -194,6 +194,8 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   }
   // The single-thread build works on Pages without cross-origin isolation headers.
   const drive = createDrive(await load(), xml, heights, soil);
+  wheelForces(scene,drive);
+  const playground = field && playgroundWorld(scene,config,heights,soil,drive,basalt);
   const {data, dt} = drive;
   const cameraTick = scene.stereo(drive.camera, base);
   const hfov = 2 * Math.atan(Math.tan(T.MathUtils.degToRad(drive.camera.fov/2)) * drive.camera.aspect);
@@ -281,6 +283,7 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     base.position.fromArray(q);
     base.quaternion.set(q[4], q[5], q[6], q[3]);
     for (const [joint, adr] of qpos) joint.move(q[adr]);
+    if (field) playground.update(q);
     const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
     scene.track(q[0], q[1], $('follow').checked, soil ? q[2] - .92 : 0, euler.z);
     cameraTick(data.time, force);
@@ -303,6 +306,7 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
         ? 'Sinkage ' + Math.round(1000*sinkage) + ' mm · Deepest rut ' + Math.round(1000*rut) + ' mm'
         : 'Rigid surface · No wheel tracks';
       $('contacts').textContent = data.ncon + ' rigid · ' + loaded + ' on soil';
+      if (!$('soil-moved').hidden) $('soil-moved').textContent = 'Sand moved · '+(soil.stats.moved*1000).toFixed(1)+' L';
     }
     scan(force);
   }
@@ -314,7 +318,7 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   $('restart').onclick = () => {
     atEdge = false;
     pause(true);
-    drive.reset($('soil').value !== 'rigid', field ? start() : undefined);
+    drive.reset($('soil').value !== 'rigid', field ? playground.start() : undefined);
     tilt();
     accumulator = 0;
     display(true);
@@ -327,10 +331,12 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     if (!running) return;
     accumulator += elapsed;
     const speed = target();
+    if (accumulator < dt) return;
     while (accumulator >= dt) {
       drive.step(speed);
       accumulator -= dt;
     }
+    drive.measureForces();
     display();
     // The coarse skyline beyond the active height field is visual context.
     // Pause at the perimeter. Reset returns the rover to its launch pad.

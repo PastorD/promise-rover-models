@@ -145,6 +145,26 @@ def smoke(page, url, cpu):
 
     locator("nav [data-view=mujoco]").click()
     ready()
+
+    def wheel_forces():
+        # Enabling the overlay after pausing must use the last solved
+        # reactions, even after the stereo camera and lidar refreshed.
+        toggle = locator("#wheel-forces")
+        expect(toggle).not_to_be_checked()
+        expect(locator("#force-overlay")).to_be_hidden()
+        toggle.check()
+        expect(locator("#force-values span")).to_have_count(6)
+        page.wait_for_function("""() => {
+            const c = document.querySelector('#force-overlay');
+            const pixels = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            for (let i=0; i<pixels.length; i+=4)
+                if (pixels[i+1]>230 && pixels[i+2]>190 && pixels[i+3]>200) return true;
+            return false;
+        }""")
+        assert any(int(s.split()[1]) > 0 for s in locator("#force-values span").all_text_contents())
+        toggle.uncheck()
+        expect(locator("#force-overlay")).to_be_hidden()
+
     def camera_image():
         # A real image has scene geometry, even with the grid hidden.
         page.wait_for_function("""() => {
@@ -228,6 +248,7 @@ def smoke(page, url, cpu):
     page.wait_for_function("parseFloat(document.querySelector('#clock').textContent) > .15")
     locator("#run").click()
     assert int(locator("#contacts").text_content()) > 0
+    wheel_forces()
     locator("#restart").click()
     expect(locator("#clock")).to_have_text("0.00 s")
     locator("[data-course=bridge]").click()
@@ -235,6 +256,10 @@ def smoke(page, url, cpu):
     expect(locator("#course-note")).to_contain_text("planks")
     assert camera_image() != initial_camera
     page.screenshot(path=results / (prefix + "bridge.png"))
+    locator("#run").click()
+    page.wait_for_function("parseFloat(document.querySelector('#clock').textContent) > .5")
+    locator("#run").click()
+    wheel_forces()
     locator("[data-course=moon]").click()
     ready()
     expect(locator("#course-note")).to_contain_text("Mons Mouton")
@@ -335,6 +360,7 @@ def smoke(page, url, cpu):
     locator("#hour").fill("10.5")
     expect(locator("#soil-stats")).to_have_text(rut_readout)
     locator("#viewport").screenshot(path=results / (prefix + "moon-tracks.png"))
+    wheel_forces()
     locator("#soil").select_option("rigid")
     expect(locator("#clock")).to_have_text("0.00 s")
     expect(locator("#soil-stats")).to_contain_text("No wheel tracks")
@@ -376,8 +402,32 @@ def smoke(page, url, cpu):
     expect(locator("#soil-stats")).not_to_contain_text("Deepest rut 0 mm")
     locator("#angle").select_option("tracks")
     page.screenshot(path=results / (prefix + "playground-tracks.png"))
+    wheel_forces()
+    locator("#soil").select_option("loose")
+    locator("#lane").select_option("bands")
+    locator("#wavelengths button").first.click()
+    expect(locator("#soil-moved")).to_have_text("Sand moved · 0.0 L")
+    locator("#wheel-forces").check()
+    locator("#run").click()
+    page.wait_for_function("parseFloat(document.querySelector('#position').textContent) > -10.4", timeout=90000)
+    locator("#run").click()
+    expect(locator("#soil-moved")).not_to_have_text("Sand moved · 0.0 L")
+    expect(locator("#force-values")).to_contain_text(" N")
+    page.screenshot(path=results / (prefix + "loose-sand.png"))
+    locator("#angle").select_option("iso")
+    locator("#lane").select_option("rocks")
+    expect(locator("#force-values")).not_to_contain_text(" N")
+    expect(locator("#soil-moved")).to_have_text("Sand moved · 0.0 L")
+    expect(locator("#wave-start")).to_be_hidden()
+    expect(locator("#profile")).to_contain_text("embedded rock pile")
+    locator("#run").click()
+    page.wait_for_function("parseFloat(document.querySelector('#position').textContent) > 7.4", timeout=90000)
+    locator("#run").click()
+    page.screenshot(path=results / (prefix + "rock-pile.png"))
+    locator("#wheel-forces").uncheck()
     locator("#gravity").select_option("9.81")
     locator("#soil").select_option("lunar")
+    expect(locator("#soil-moved")).to_be_hidden()
     expect(locator("#gravity")).to_have_value("9.81")
     expect(locator("#clock")).to_have_text("0.00 s")
     expect(locator("#soil-stats")).to_have_text(blank_soil)

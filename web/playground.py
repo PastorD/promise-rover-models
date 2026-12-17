@@ -3,6 +3,45 @@
 import math
 
 import numpy as np
+import trimesh
+
+
+def rock_pile():
+    """A repeatable obstacle on the apron after the 5° ramp."""
+    rng = np.random.default_rng(52)
+    shape = trimesh.creation.icosphere(subdivisions=1)
+    center, stones = 8.6, []
+
+    def stone(x, y, radii, loose=False):
+        # Fractionally squared-off, chipped stones. Share the same vertices
+        # between the rendered mesh and MuJoCo's convex collision hull.
+        v = shape.vertices.copy()
+        v /= np.linalg.norm(v, ord=rng.uniform(2.2, 3.8), axis=1)[:, None]
+        v *= rng.uniform(.87, 1.10, (len(v), 1)) * radii
+        v[:, 0] += rng.uniform(-.25, .25)*v[:, 2]
+        v = v @ trimesh.transformations.rotation_matrix(rng.uniform(0, math.tau), [0, 0, 1])[:3, :3]
+        z = .002-v[:, 2].min() if loose else radii[2]*rng.uniform(.45, .80)
+        stones.append(dict(position=np.round([x, y, z], 5).tolist(), vertices=v.round(5).ravel().tolist(),
+                           radius=radii[0] if loose else None, tint=int(rng.integers(6))))
+
+    # Partially embedded, overlapping core. Low shoulders let the wheels
+    # climb onto the pile from either direction.
+    for row in range(-3, 4):
+        for col in range(-5, 6):
+            x = .23*row + rng.uniform(-.04, .04)
+            y = .27*col + .13*(row % 2) + rng.uniform(-.04, .04)
+            d = math.hypot(x/.89, y/1.68)
+            if d > 1.03:
+                continue
+            h = (.054 + .129*(1-d*d))*rng.uniform(.78, 1.15)
+            h *= (1-.325*min(1, abs(y)/.85)) * min(1, 1.28-1.09*abs(x))
+            stone(center+x, y, [rng.uniform(.12, .18), rng.uniform(.13, .20), h])
+
+    # Individually movable approach stones, including both wheel paths.
+    for y in [-1.58, -1.24, -.71, -.31, .2, .63, 1.24, 1.58]:
+        r = rng.uniform(.055, .09)
+        stone(center-rng.uniform(1.03, 1.33), y, [r, r, .79*r], True)
+    return dict(x=center, spawn=center-3, stones=stones, faces=shape.faces.ravel().tolist())
 
 
 def generate(out, radius, centers):
@@ -61,4 +100,4 @@ def generate(out, radius, centers):
     span = float(z.max())
     (z/span).astype("<f4").tofile(out / "playground.bin")
     return dict(n=n, half=half, low=0, span=span, tileCells=cells, lanes=lanes,
-                sections=sections, run=run, deck=deck)
+                sections=sections, run=run, deck=deck, pile=rock_pile())

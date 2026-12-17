@@ -20,11 +20,49 @@ export function createDrive(mj, xml, heights, soil) {
   const servo = id(mj.mjtObj.mjOBJ_ACTUATOR, 'head_pitch_joint_servo');
   const tilt = id(mj.mjtObj.mjOBJ_JOINT, 'head_pitch_joint');
   const [width, height] = model.cam_resolution.subarray(2*camera, 2*camera+2);
-  const contact = soil?.bind(mj, model, data, id);
+  const hubs = [];
+  for (const end of ['front','middle','rear']) for (const side of ['left','right']) {
+    const g = id(mj.mjtObj.mjOBJ_GEOM, end+'_'+side+'_wheel_collision_0');
+    hubs.push({g, body:model.geom_bodyid[g], r:model.geom_size[3*g], width:2*model.geom_size[3*g+1],
+               label:(end[0]+side[0]).toUpperCase(), center:new Float64Array(3), force:new Float64Array(3)});
+  }
+  const contact = soil?.bind(mj, model, data, id, hubs);
+  const byGeom = new Map(hubs.map(w => [w.g,w]));
+  const wrench = new mj.DoubleBuffer(6);
+  // Sample once per displayed step, before mj_fwdPosition for the sensors
+  // rebuilds the contact list. Keep that sample available while paused.
+  function measureForces() {
+    const p = data.xipos, applied = data.xfrc_applied;
+    for (const {body,center,force} of hubs) {
+      center.set(p.subarray(3*body,3*body+3));
+      // SCM contributes a world-space wrench in place of wheel/ground
+      // constraints. A wheel can still be touching a rigid rock as well.
+      force.set(applied.subarray(6*body,6*body+3));
+    }
+    if (!data.ncon) return;
+    const contacts = data.contact;
+    for (let i=0; i<data.ncon; i++) {
+      const c = contacts.get(i);
+      const first = byGeom.get(c.geom1), second = byGeom.get(c.geom2);
+      if ((first || second) && c.efc_address >= 0) {
+        mj.mj_contactForce(model,data,i,wrench);
+        // The rows of frame are the contact axes. The returned force
+        // acts on geom2, with the opposite reaction on geom1.
+        const f = wrench.GetView(), R = c.frame;
+        for (let k=0; k<3; k++) {
+          const value = R[k]*f[0]+R[k+3]*f[1]+R[k+6]*f[2];
+          if (first) first.force[k] -= value;
+          if (second) second.force[k] += value;
+        }
+      }
+      c.delete();
+    }
+    contacts.delete();
+  }
   let deformable = Boolean(contact);
   let wheels, steer, limit, spinning, velocity = 0;
   return {
-    data, dt,
+    data, dt, hubs, measureForces,
     camera: {
       fov: model.cam_fovy[camera], aspect: width/height,
       pose() {
@@ -56,7 +94,7 @@ export function createDrive(mj, xml, heights, soil) {
       }
     },
     setGravity(value) { options.gravity[2] = -value; },
-    dispose() { contact?.dispose(); },
+    dispose() { contact?.dispose(); wrench.delete(); },
     address(name) { return model.jnt_qposadr[id(mj.mjtObj.mjOBJ_JOINT, name)]; },
     scanner(config, rays, fieldRay) {
       return createScanner(mj, model, data, id(mj.mjtObj.mjOBJ_SITE, config.frame),
@@ -66,6 +104,7 @@ export function createDrive(mj, xml, heights, soil) {
       deformable = Boolean(contact && useSoil);
       contact?.enable(deformable);
       soil?.reset(start?.properties);
+      for (const hub of hubs) hub.force.fill(0);
       velocity = 0;
       mj.mj_resetData(model, data);
       if (start) {

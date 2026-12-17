@@ -1,12 +1,13 @@
 import * as T from 'three';
-import { beachSand, lunarSoil } from './soil.js';
+import { beachSand, lunarSoil, looseSand } from './soil.js';
+import { basaltMaterial } from './rocks.js';
 import { trackSurface } from './tracks.js';
 
 const $ = id => document.getElementById(id);
 
 // A plan-view coating keeps the lane markings flush with the terrain,
 // including after the rover has driven through them. All distances in m.
-function laneMap({half, lanes, sections, run, deck}) {
+function laneMap({half, lanes, sections, run, deck, pile}) {
   const canvas = document.createElement('canvas'), n = 2048;
   canvas.width = canvas.height = n;
   const ctx = canvas.getContext('2d');
@@ -31,6 +32,7 @@ function laneMap({half, lanes, sections, run, deck}) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#393836';
   ctx.font = 'bold .34px sans-serif';
+  ctx.fillText('ROCKS', pile.x, -1.88);
   ctx.lineWidth = .065;
   for (const lane of lanes) {
     const spans = lane.angle ? [sections[0]] : sections;
@@ -90,7 +92,8 @@ function bed(scene, config, heights, soil) {
     geometry.setAttribute('color',tint);
     function refresh() {
       for (let i=0; i<p.count; i++) {
-        const light = 1-.52*T.MathUtils.smoothstep(rut.getZ(i),0,.015);
+        const d = rut.getZ(i);
+        const light = 1-.52*T.MathUtils.smoothstep(d,0,.015)+.20*T.MathUtils.smoothstep(-d,0,.04);
         tint.setXYZ(i,light,light,light);
       }
       tint.needsUpdate = true;
@@ -110,9 +113,44 @@ function bed(scene, config, heights, soil) {
   return material;
 }
 
-export function playgroundWorld(scene, config, heights, soil) {
-  const {lanes,sections,run,deck} = config;
+function rockPile(scene, pile, drive, basalt) {
+  const material = basaltMaterial(basalt);
+  material.displacementMap = null;
+  material.map.colorSpace = T.NoColorSpace;
+  const palette = [0xce9473,0xc5ab91,0x9d9892,0xdfc9a4,0x996859,0x79787a].map(color => {
+    const m = material.clone();
+    m.color.setHex(color);
+    return m;
+  });
+  const loose = [];
+  pile.stones.forEach(({vertices,position,radius,tint},i) => {
+    const g = new T.BufferGeometry();
+    const p = new T.Float32BufferAttribute(vertices,3);
+    g.setAttribute('position',p);
+    g.setIndex(pile.faces);
+    g.computeVertexNormals();
+    const uv = new T.BufferAttribute(new Float32Array(2*p.count),2);
+    for (let k=0; k<p.count; k++) {
+      uv.setXY(k, i*.38+p.getX(k)+.42*p.getZ(k),.5+1.6*p.getY(k)-.7*p.getZ(k));
+    }
+    g.setAttribute('uv',uv);
+    const mesh = new T.Mesh(g,palette[tint]);
+    mesh.position.fromArray(position);
+    scene.show(mesh);
+    if (radius) loose.push({mesh,adr:drive.address('cobble_'+i)});
+  });
+  return q => {
+    for (const {mesh,adr} of loose) {
+      mesh.position.fromArray(q,adr);
+      mesh.quaternion.set(q[adr+4],q[adr+5],q[adr+6],q[adr+3]);
+    }
+  };
+}
+
+export function playgroundWorld(scene, config, heights, soil, drive, basalt) {
+  const {lanes,sections,run,deck,pile} = config;
   const ground = bed(scene,config,heights,soil);
+  const update = rockPile(scene,pile,drive,basalt);
   const map = document.createElement('button');
   map.className = 'text';
   map.textContent = 'Course map';
@@ -120,11 +158,16 @@ export function playgroundWorld(scene, config, heights, soil) {
   $('course-note').replaceChildren('32 × 32 m · Five lanes · ',map);
   $('field-controls').hidden = false;
   $('field-controls').prepend($('gravity').parentElement);
-  $('objects').hidden = true;
+  $('objects').textContent = 'Rocks';
   $('soil-label').textContent = 'Soil preset';
-  $('soil').replaceChildren(new Option('Beach sand','sand'), new Option('Lunar regolith','lunar'));
-  $('soil-note').textContent = 'Changing the soil or start resets the rover and clears tracks.';
+  const presets = {
+    sand: ['Beach sand', beachSand, 0xf1ca94],
+    loose: ['Very loose sand', looseSand, 0xffdcad],
+    lunar: ['Lunar regolith', lunarSoil, 0xbec2cc]
+  };
+  $('soil').replaceChildren(...Object.entries(presets).map(([key,[name]]) => new Option(name,key)));
   for (const lane of lanes) $('lane').add(new Option(lane.name,lane.id));
+  $('lane').add(new Option('Rock pile','rocks'));
   let section = sections[0];
   const buttons = sections.map(s => {
     const button = document.createElement('button');
@@ -136,17 +179,27 @@ export function playgroundWorld(scene, config, heights, soil) {
     return button;
   });
   $('lane').onchange = () => $('restart').click();
-  return () => {
-    const lane = lanes[$('lane').selectedIndex];
-    const sand = $('soil').value === 'sand';
-    ground.color.setHex(sand ? 0xf1ca94 : 0xbec2cc);
-    $('wave-start').hidden = Boolean(lane.angle);
+  function start() {
+    const [,properties,color] = presets[$('soil').value];
+    ground.color.setHex(color);
+    $('soil-moved').hidden = properties !== looseSand;
+    $('soil-note').textContent = properties === looseSand
+      ? 'Try Wheel tracks to see sand pushed ahead and to the sides. Reset clears the ridges.'
+      : 'Changing the soil or start resets the rover and clears tracks.';
+    const rocks = $('lane').value === 'rocks';
+    const lane = lanes.find(l => l.id === $('lane').value);
+    $('wave-start').hidden = rocks || Boolean(lane.angle);
+    if (rocks) {
+      $('profile').textContent = 'Loose stones in front of an embedded rock pile';
+      return {x:pile.spawn, y:0, properties};
+    }
     buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(sections[i]===section)));
     $('profile').textContent = lane.angle
       ? run+' m run · '+lane.height.toFixed(2)+' m rise · '+deck+' m deck' +
         (lane.angle === 25 ? ' · Traction test' : '')
       : section.cycles+' cycles · '+Math.round(100*section.height)+' cm high · Level base';
     const x = (lane.angle ? sections[0] : section).spawn;
-    return {x, y:lane.y, properties:sand ? beachSand : lunarSoil};
-  };
+    return {x, y:lane.y, properties};
+  }
+  return {start,update};
 }

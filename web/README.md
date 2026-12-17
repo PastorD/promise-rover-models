@@ -23,6 +23,12 @@ The live inset takes its pose from MuJoCo’s `stereo_left` camera, its vertical
 
 `os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor on the ramp and bridge courses. Group 3 rover proxies are excluded. On the Moon and soil playground, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on both deformable surfaces so that the tracks are easy to see.
 
+### Wheel forces
+
+**Wheel forces** starts off on every course. The [drive](site/drive.js) samples the last solved step of each displayed frame before any sensor refresh. It transforms the normal and both friction components from each MuJoCo contact frame into world coordinates, reverses the sign for the first geometry and sums all contacts per wheel. On deformable surfaces it adds the wheel's SCM reaction. A tire can rest partly on sand and partly on a rock. The reading excludes motor torque, gravity and suspension loads.
+
+The [overlay](site/forces.js) draws each resultant from its wheel hub in the external view only. The nominal arrow length is 0.9 m at one sixth of the rover's weight, scaled with the selected gravity. Arrows saturate at 1.7 m for impacts. The six magnitudes in newtons remain unclipped, including in the narrow phone layout. A dot with 0 N indicates an unloaded wheel. Pause retains the last measurement and reset clears it.
+
 ## Soil playground
 
 Open [Soil playground](https://pastord.github.io/promise-rover-models/?view=mujoco&course=playground). The five lanes share a 32 × 32 m level field. You can drive between them or use **Start lane**. The **Course map** button toggles an overhead view. The camera menu also includes **Wheel tracks**. Selecting a new start or soil clears the tracks. Gravity stays at the selected value and defaults to 1.62 m/s² for direct comparisons with the Moon.
@@ -39,7 +45,13 @@ Each ramp climbs over a horizontal run of 5 m to a 4 m deck, then descends at th
 
 The [generator](playground.py) reads wheel radius and steering centers at build time. It writes the terrain to `playground.bin` for the `playground.xml` height field. The base mesh samples every 6.25 cm. Each 25 cm soil tile spans 4 × 4 base cells and uses the same 24 × 24 [SCM grid](#deformable-wheel-tracks) as the Moon. Terrain profiles, tire loading, tread marks, cameras and OS1 ranges share the same surface. Lane markings are visual guides.
 
-**Lunar regolith** uses the Moon preset below. **Beach sand** represents dry sand using [NASA/TM-20250006958, table 1](https://ntrs.nasa.gov/api/citations/20250006958/downloads/TM-20250006958.pdf#page=12). Its Bekker parameters are `n = 1.1`, `k_c = 990 N/m^(n+1)` and `k_φ = 1,528,430 N/m^(n+2)`. Cohesion is 1,040 Pa and the friction angle is 28°. We use a shear displacement length of 0.025 m, the upper end of the [dry sand range in appendix B](https://pure.tue.nl/ws/files/390691237/1755455-ModellingVehicleDynamicsAndTerrainInteractionOfTrackedVehiclesToAnalyzeEnergyConsumption.pdf#page=102). Moisture, particle transport and berm formation are outside this model.
+**Lunar regolith** uses the Moon preset below. **Beach sand** represents dry sand using [NASA/TM-20250006958, table 1](https://ntrs.nasa.gov/api/citations/20250006958/downloads/TM-20250006958.pdf#page=12). Its Bekker parameters are `n = 1.1`, `k_c = 990 N/m^(n+1)` and `k_φ = 1,528,430 N/m^(n+2)`. Cohesion is 1,040 Pa and the friction angle is 28°. We use a shear displacement length of 0.025 m, the upper end of the [dry sand range in appendix B](https://pure.tue.nl/ws/files/390691237/1755455-ModellingVehicleDynamicsAndTerrainInteractionOfTrackedVehiclesToAnalyzeEnergyConsumption.pdf#page=102). Both presets retain compaction without moving soil between columns.
+
+**Very loose sand** is an illustrative SCM preset for studying bulldozing on the [transverse bands](https://www.youtube.com/watch?v=2RiH4ZInTZM). Its values are modeling assumptions. In SI units, `n = 1.1`, `k_c = 400`, `k_φ = 78,000`, cohesion is 90 Pa, friction angle is 31°, shear length is 21 mm and normal damping is 5.5 kPa·s/m. The loose layer is 35 mm thick on level ground and grows by up to 35 mm with feature height. Beyond that layer, the loading limit increases by 1.95 MPa per metre of additional penetration.
+
+Every 20 ms, the model redistributes up to 75% of the newly displaced volume. Up to 40% of that share builds a wedge in the direction of travel. The balance goes to the shoulders. The remainder of the indentation represents compaction. Banks are capped at 12 cm above the original surface and steep rut walls settle inward after the wheel passes. **Sand moved** counts cumulative redeposition in litres, including sand handled repeatedly. The wheel solver, both cameras and lidar use the changed surface. This approximation does not simulate individual grains.
+
+**Rock pile** starts 3 m before the center of the mound beyond the 5° ramp. The core consists of 72 embedded cobbles. Eight smaller stones have free joints and can roll or slide. Both sets have MuJoCo collision hulls and return lidar hits. Loose stones use the rigid base height field for support. Only the wheels use SCM. Try lunar gravity for the crossing. Under Earth gravity the rover can stall against the pile. Reset restores every stone.
 
 ## Lunar terrain and illumination
 
@@ -82,7 +94,7 @@ Janosi–Hanamoto shear opposes accumulated contact slip `j` with magnitude `(c 
 
 Only disturbed 25 cm cells need refined surface meshes. Both cameras, headlight shadows and the browser OS1 terrain raycaster share the retained depths. The Sun uses local rut slopes and the original large-scale horizon. The small-scale darkening of compacted soil is illustrative. Pausing, orbiting, changing lighting and revisiting a track preserve the soil. Reset, changing the soil model or reloading the course clears it.
 
-These are Apollo-era engineering estimates. Soil properties at Mons Mouton are uncertain. The model omits particle transport, berms, excavation and density variations. The native MuJoCo files and the separate Newton particle simulation are unchanged.
+These are Apollo-era engineering estimates. Soil properties at Mons Mouton are uncertain. The lunar preset omits particle transport, berms, excavation and density variations. The native MuJoCo files and the separate Newton particle simulation are unchanged.
 
 ### Night driving
 

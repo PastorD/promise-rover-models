@@ -7,7 +7,7 @@ import { frontLights, radiantIntensity } from './site/lamps.js';
 import { rockField } from './site/rocks.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
-import { beachSand, createSoil, lunarSoil, subdivisions } from './site/soil.js';
+import { beachSand, createSoil, looseSand, lunarSoil, subdivisions } from './site/soil.js';
 import { createDrive } from './site/drive.js';
 
 const asset = file => readFileSync(new URL('../.build-pages/' + file, import.meta.url));
@@ -17,6 +17,19 @@ const {data, dt} = drive;
 const {presets, courses, lidar} = JSON.parse(asset('model.json'));
 const [ramp] = courses.ramp;
 const byAngle = angle => presets.find(p => p.angle === angle);
+function checkStaticForces(sim) {
+  sim.reset();
+  sim.setPose(byAngle(0));
+  for (let i=0; i<Math.round(3/sim.dt); i++) sim.step(0);
+  sim.measureForces();
+  assert.deepEqual(sim.hubs.map(w=>w.label),['FL','FR','ML','MR','RL','RR']);
+  assert(sim.hubs.every(w=>w.force[2]>0 && w.center.every(Number.isFinite)));
+  const load = sim.hubs.reduce((sum,w)=>sum+w.force[2],0);
+  assert(Math.abs(load-900.55*1.62)<15, 'Upward wheel reactions must balance rover weight, got '+load);
+  sim.reset();
+  assert(sim.hubs.every(w=>w.force.every(x=>x===0)));
+}
+checkStaticForces(drive);
 function heading(q) {
   return Math.atan2(2 * (q[3]*q[6] + q[4]*q[5]), 1 - 2 * (q[5]**2 + q[6]**2));
 }
@@ -129,6 +142,7 @@ const tilted = cam.pose();
 assert(tilted.position[2] < level[2] && Math.abs(tilted.rotation[8]-.5) < 1e-5);
 
 const bridge = createDrive(mj, asset('bridge.xml').toString());
+checkStaticForces(bridge);
 const ids = courses.bridge.map(part => bridge.data.geom(part.name).id);
 bridge.reset();
 bridge.setTilt(Math.PI/15, true);
@@ -220,6 +234,7 @@ console.log('Validated shared albedo, normal and displacement maps and rock deta
 
 const field = terrainRay(moon, heights);
 const rover = createDrive(mj, asset('moon.xml').toString(), heights);
+checkStaticForces(rover);
 rover.reset();
 rover.setPose(byAngle(0));
 const rays = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.length/4);
@@ -276,6 +291,8 @@ scm.reset();
 advance(0,3);
 const settled = soil.stats.rut;
 advance(0,2);
+scm.measureForces();
+assert(Math.abs(scm.hubs.reduce((s,w)=>s+w.force[2],0)-soil.stats.load)<1e-6);
 assert(Math.abs(soil.stats.load-900.55*1.62)<15 && soil.stats.loaded === 6);
 assert.equal(scm.data.ncon,0,'No duplicate rigid ground reactions');
 assert(Math.abs(soil.stats.rut-settled)<1e-5 && Math.abs(scm.data.qpos[0])<.01);
@@ -371,8 +388,58 @@ function testPlayground(config) {
   drive.reset(true,{x:sections[2].spawn,y:moguls.y,properties:beachSand});
   assert.equal(z(spawn,y),0);
   assert(!soil.patches.some(Boolean));
+
+  // A range return above the original surface distinguishes a real berm
+  // from darkening a texture or simply lowering columns in the wheel path.
+  const virgin = terrainRay(config,samples);
+  const rise = (x,y) => z(x,y)-(4-virgin([x,y,4],[0,0,-1],0,8));
+  for (const gravity of [1.62,9.81]) {
+    drive.setGravity(gravity);
+    drive.reset(true,{x:spawn,y:bands.y,properties:looseSand});
+    for (let i=0; i<Math.round(3/drive.dt); i++) drive.step(.8);
+    drive.measureForces();
+    const front = drive.hubs[0].center;
+    const wedge = Array.from({length:25},(_,i) => rise(front[0]+.1+i*soil.step,front[1]));
+    assert(Math.max(...wedge)>.01, 'Wheel should push sand ahead');
+    for (let i=0; i<Math.round(6/drive.dt); i++) drive.step(.8);
+    assert(drive.data.qpos[0]>toe+2 && soil.stats.moved>.05);
+    const profile = Array.from({length:50},(_,i)=>z(toe+i*soil.step,y));
+    assert(Math.max(...profile)-Math.min(...profile)<sections[0].height*.6, 'Band should flatten');
+    assert(z(spawn,y)<-.025);
+    // Axles use different tracks, so search for the bank on each shoulder.
+    for (const side of [-1,1]) {
+      const bank = Array.from({length:28},(_,i)=>z(spawn,y+side*(.15+i*soil.step)));
+      assert(Math.max(...bank)>.02);
+    }
+  }
+
+  const {pile} = config;
+  const start = {x:pile.spawn,y:0,properties:beachSand};
+  drive.setGravity(1.62);
+  drive.reset(true,start);
+  assert.equal(soil.stats.moved,0);
+  assert.equal(z(spawn,y+.28),0);
+  const scan = drive.scanner(lidar,subset,ray);
+  const rockScan = scan.update(true);
+  assert(rockScan.hits.subarray(0,rockScan.size).some(Boolean),'OS1 should detect the pile');
+  scan.dispose();
+  const free = pile.stones.flatMap((s,i) => s.radius ? [drive.address('cobble_'+i)] : []);
+  const initial = drive.data.qpos.slice();
+  const travel = () => Math.max(...free.map(i => Math.hypot(drive.data.qpos[i]-initial[i],
+                                                            drive.data.qpos[i+1]-initial[i+1])));
+  let mixed = false;
+  for (let i=0; i<Math.round(11/drive.dt); i++) {
+    drive.step(i<1/drive.dt ? 0 : .8);
+    if (i%10) continue;
+    drive.measureForces();
+    const support = drive.hubs.reduce((s,w)=>s+w.force[2],0);
+    if (soil.stats.loaded && support>soil.stats.load+100) mixed = true;
+  }
+  assert(mixed && travel()>.08 && drive.data.qpos[0]>pile.x+1.5);
+  drive.reset(true,start);
+  assert.equal(travel(),0);
   drive.dispose();
-  console.log('Playground grades, wavelength, stagger, both SCM presets, ruts and lidar passed');
+  console.log('Playground grades, wavelengths, three SCM presets, berms, rock pile, lidar and wheel forces passed');
 }
 testPlayground(courses.playground);
 

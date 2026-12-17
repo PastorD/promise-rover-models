@@ -18,6 +18,7 @@
   <main>
     <section id="viewport" aria-label="3D scene">
       <canvas id="scene" aria-label="PROMISE rover. Drag to orbit, scroll or pinch to zoom, right-drag to pan."></canvas>
+      <canvas id="force-overlay" aria-hidden="true" hidden></canvas>
       <div class="source">
         <div><i></i><a id="file" href="@REPO@/blob/@SHA@/ros2/promise_description/urdf/promise.gazebo.urdf.xacro">promise.gazebo.urdf.xacro</a></div>
         <small id="stats"></small>
@@ -104,9 +105,15 @@
             <p class="note" id="profile"></p>
           </div>
           <div id="soil-stats" title="Current maximum wheel sinkage and deepest permanent rut since reset"></div>
+          <div id="soil-moved" title="Cumulative redeposited volume, including sand moved more than once" hidden></div>
           <p class="note" id="soil-note">Try the <b>Wheel tracks</b> camera. Reset or change soil to clear tracks.</p>
         </div>
         <div class="playbar"><button id="run" class="primary">Run simulation</button><button id="restart">Reset</button></div>
+        <label class="check"><input type="checkbox" id="wheel-forces" aria-controls="force-overlay force-panel"> Wheel forces</label>
+        <div id="force-panel" hidden>
+          <div id="force-values"></div>
+          <p class="note">Run to see net contact forces in newtons. Arrow scale follows gravity.</p>
+        </div>
         <div class="row"><h3>Hold to drive</h3><output id="command"></output></div>
         <div id="keys" aria-label="Drive controls">
           <button data-key="q" aria-label="Spin left"><kbd>Q</kbd> ↶</button>
