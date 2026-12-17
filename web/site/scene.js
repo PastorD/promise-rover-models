@@ -28,7 +28,7 @@ function compass(camera) {
 
 export function viewport(course) {
   const driving = Boolean(course), lunar = course === 'moon';
-  const bridge = course === 'bridge';
+  const bridge = course === 'bridge', field = course === 'playground';
   const canvas = $('scene'), scene = new T.Scene();
   const context = canvas.getContext('webgl2', {antialias: true, alpha: true});
   const renderer = context
@@ -46,17 +46,18 @@ export function viewport(course) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
   }
-  const camera = new T.PerspectiveCamera(39, 1, lunar ? .05 : .015, lunar ? 8500 : 180);
+  const camera = new T.PerspectiveCamera(39, 1, lunar || field ? .05 : .015, lunar ? 8500 : 180);
   camera.layers.enable(1);
-  if (lunar) {
-    scene.background = new T.Color(0x020306);
+  if (lunar) scene.background = new T.Color(0x020306);
+  if (lunar || field) {
     $('grid').hidden = true;
     $('angle').add(new Option('Wheel tracks','tracks'),1);
+    if (field) $('angle').add(new Option('Course map','map'),2);
   }
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, canvas);
   controls.minDistance = .18;
-  controls.maxDistance = 26;
+  controls.maxDistance = field ? 95 : 26;
   // A half-metre ground grid. Fade at grazing angles to keep the horizon clear.
   const grid = new T.Mesh(new T.PlaneGeometry(160, 160), new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -81,7 +82,7 @@ export function viewport(course) {
   rim.position.set(-3, 4, 3);
   scene.add(grid, sky, sun, sun.target, rim);
   const offset = new T.Vector3(4, -3, 6);
-  grid.visible = !lunar;
+  grid.visible = !lunar && !field;
   if (lunar) {
     rim.visible = false;
     sun.color.set(0xfff9f0);
@@ -98,13 +99,22 @@ export function viewport(course) {
     Object.assign(sun.shadow.camera, {left:-12, right:12, top:7, bottom:-7, near:1, far:130});
     sun.shadow.camera.up.set(0, 0, 1);
     sun.shadow.mapSize.set(2048, 1024);
+  } else if (field) {
+    // Raking light brings out the ripples and the newly compacted tread.
+    offset.set(18,-6,6);
+    scene.environmentIntensity = .22;
+    sky.intensity = .34;
+    rim.intensity = .24;
+    sun.intensity = 4.4;
+    Object.assign(sun.shadow.camera, {left:-9, right:9, top:8, bottom:-8, near:1, far:44});
+    sun.shadow.mapSize.set(2048, 2048);
   } else scene.add(floor);
   sun.shadow.camera.updateProjectionMatrix();
   let dirty = true;
   const redraw = () => { dirty = true; };
   let elevation = 0, yaw = 0;
   const origin = new T.Vector3(0, 0, .68);
-  const angles = {iso:lunar ? [-8,5,3.2] : bridge ? [-9,6,6] : driving ? [-5,8,6.5] : [4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
+  const angles = {iso:lunar ? [-8,5,3.2] : field ? [-8,6,5.5] : bridge ? [-9,6,6] : driving ? [-5,8,6.5] : [4.8,-6,3.1], top:[.0001,0,1], front:[1,0,0], rear:[-1,0,0],
                   left:[0,1,0], right:[0,-1,0]};
   // Look over the ruts toward the back of the rover, including on turns.
   function trackView() {
@@ -121,12 +131,16 @@ export function viewport(course) {
       return trackView();
     }
     const courseView = driving && angle === 'iso';
-    const distance = courseView ? Math.max(bridge ? 13 : 9.5, (bridge ? 16 : 13.3) / camera.aspect)
+    const distance = courseView ? Math.max(bridge ? 13 : field ? 11 : 9.5, (bridge ? 16 : 13.3) / camera.aspect)
                                 : Math.max(angle === 'top' ? 6.7 : 5.92, 6.7 / camera.aspect);
     origin.z = (angle === 'iso' ? .68 : .97) + elevation;
     controls.target.copy(origin);
     if (courseView) controls.target.x += bridge ? 3.6 : 2.14;
-    camera.position.set(...angles[angle]).setLength(distance).add(controls.target);
+    if (angle === 'map') {
+      controls.target.set(0,0,0);
+      const padding = $('viewport').clientHeight < 500 ? 65 : 58;
+      camera.position.set(0,-.001,padding/Math.min(1,camera.aspect));
+    } else camera.position.set(...angles[angle]).setLength(distance).add(controls.target);
     controls.update();
     $('angle').value = angle;
     redraw();
@@ -289,7 +303,7 @@ export function viewport(course) {
     const next = new T.Vector3(x, y, origin.z + height - elevation);
     elevation = height;
     yaw = heading;
-    if (follow) {
+    if (follow && $('angle').value !== 'map') {
       const delta = next.clone().sub(origin);
       camera.position.add(delta);
       controls.target.add(delta);
@@ -312,6 +326,6 @@ export function viewport(course) {
     scene.add(object);
     redraw();
   }
-  return {show, frame, redraw, draw, track, stereo, illuminate, lite: !context,
+  return {show, frame, redraw, draw, track, home, stereo, illuminate, lite: !context,
           onView(fn) { prepareView = fn; }};
 }

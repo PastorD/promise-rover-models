@@ -73,6 +73,7 @@
           <a data-course="ramp" href="?view=mujoco">Ramp</a>
           <a data-course="bridge" href="?view=mujoco&amp;course=bridge">Bridge</a>
           <a data-course="moon" href="?view=mujoco&amp;course=moon">Moon</a>
+          <a data-course="playground" href="?view=mujoco&amp;course=playground">Soil playground</a>
         </div>
         <p id="course-note" class="course-note">Drive 2 m to a 46 cm ramp under the left wheels. Watch the rocker and bogie articulate.</p>
         <div id="sun-controls" hidden>
@@ -86,12 +87,22 @@
             <label class="check"><input type="checkbox" id="headlights" aria-describedby="lamp-spec" checked>Front lights</label>
           </div>
           <div id="lamp-spec" class="lamp-spec">VIPER HazLights · 457 nm · 2 × 32 W · 100°</div>
-          <label class="row soil">Soil model
+        </div>
+        <div id="ground-controls" hidden>
+          <label class="row soil"><span id="soil-label">Soil model</span>
             <select id="soil" aria-describedby="soil-note">
               <option value="scm">Lunar SCM</option>
               <option value="rigid">Rigid</option>
             </select>
           </label>
+          <div id="field-controls" hidden>
+            <label class="row">Start lane<select id="lane"></select></label>
+            <div id="wave-start">
+              <h3>Starting wavelength</h3>
+              <div id="wavelengths" role="group" aria-label="Starting wavelength"></div>
+            </div>
+            <p class="note" id="profile"></p>
+          </div>
           <div id="soil-stats" title="Current maximum wheel sinkage and deepest permanent rut since reset"></div>
           <p class="note" id="soil-note">Try the <b>Wheel tracks</b> camera. Reset or change soil to clear tracks.</p>
         </div>
@@ -124,6 +135,7 @@
           <dt>Position X / Y (m)</dt><dd id="position"></dd>
           <dt>Heading</dt><dd id="heading"></dd>
           <dt>Body roll</dt><dd id="roll"></dd>
+          <dt>Body pitch</dt><dd id="body-pitch"></dd>
           <dt>Left rocker / bogie</dt><dd id="articulation"></dd>
           <dt>Contacts</dt><dd id="contacts"></dd>
         </dl>

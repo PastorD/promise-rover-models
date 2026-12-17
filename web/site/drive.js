@@ -62,12 +62,16 @@ export function createDrive(mj, xml, heights, soil) {
       return createScanner(mj, model, data, id(mj.mjtObj.mjOBJ_SITE, config.frame),
                            id(mj.mjtObj.mjOBJ_GEOM, 'ground'), config, rays, fieldRay);
     },
-    reset(useSoil = deformable) {
+    reset(useSoil = deformable, start) {
       deformable = Boolean(contact && useSoil);
       contact?.enable(deformable);
-      soil?.reset();
+      soil?.reset(start?.properties);
       velocity = 0;
       mj.mj_resetData(model, data);
+      if (start) {
+        data.qpos[0] = start.x;
+        data.qpos[1] = start.y;
+      }
       mj.mj_forward(model, data);
     },
     step(speed) {

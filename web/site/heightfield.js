@@ -3,7 +3,7 @@ import { subdivisions } from './soil.js';
 // MuJoCo's regular grid uses a SW-to-NE diagonal in each cell. A 2D DDA
 // visits only cells crossed by the ray, in order, stopping at the first hit.
 // Both indices increase from the southwest corner, just as in mjModel.
-export function terrainRay({n, half, low, span}, samples, soil) {
+export function terrainRay({n, half, low, span, tileCells=1}, samples, soil) {
   const scale = (n-1) / (2*half);
   const z = Float64Array.from(samples, h => low + span*h);
   return (origin, directions, offset, limit) => {
@@ -11,11 +11,11 @@ export function terrainRay({n, half, low, span}, samples, soil) {
     soil?.flush();
     return trace(z, n, (origin[0]+half)*scale, (origin[1]+half)*scale, origin[2],
                  directions[offset]*scale, directions[offset+1]*scale, directions[offset+2],
-                 0, limit, soil?.patches);
+                 0, limit, soil?.patches, tileCells);
   };
 }
 
-function trace(z, n, u, v, height, x, y, dz, enter, limit, patches) {
+function trace(z, n, u, v, height, x, y, dz, enter, limit, patches, cells=1) {
   const sx = Math.sign(x), sy = Math.sign(y);
   const dx = x ? 1/Math.abs(x) : Infinity, dy = y ? 1/Math.abs(y) : Infinity;
   // A ray entering a refined tile from the right or top starts at n-1.
@@ -26,12 +26,13 @@ function trace(z, n, u, v, height, x, y, dz, enter, limit, patches) {
   while (enter < limit && i >= 0 && i < n-1 && j >= 0 && j < n-1) {
     const k = j*n+i, exit = Math.min(tx, ty, limit);
     const h = z[k], base = h - height;
-    const tile = patches?.[j*(n-1)+i];
+    const tile = patches?.[Math.floor(j/cells)*((n-1)/cells)+Math.floor(i/cells)];
     if (tile) {
       // Ruts only lower the surface. Skip the fine traversal high above it.
       if (height+dz*(dz<0 ? exit : enter) <= Math.max(h,z[k+1],z[k+n],z[k+n+1])+1e-6) {
-        const m = subdivisions;
-        const d = trace(tile, m+1, (u-i)*m, (v-j)*m, height, x*m, y*m, dz, enter, exit);
+        const m = subdivisions/cells;
+        const d = trace(tile, subdivisions+1, (u-i+i%cells)*m, (v-j+j%cells)*m,
+                        height, x*m, y*m, dz, enter, exit);
         if (Number.isFinite(d)) return d;
       }
     } else {

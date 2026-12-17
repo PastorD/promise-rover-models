@@ -17,11 +17,29 @@ Rebuild after editing the xacro, an included URDF, geometry, MJCF, OS1 profile, 
 
 ## Courses and sensors
 
-The builder creates independent MJCF worlds for the ramp, bridge and Moon. It uses the same convex cross sections and lateral extents for contact and rendering. The edge paint is cosmetic. The bridge is two separate planks suspended between two ramps. Each course has a shareable URL and loads its own world. Desktop models remain unchanged.
+The builder creates independent MJCF worlds for the ramp, bridge, Moon and soil playground. Rigid obstacles use the same convex cross sections and lateral extents for contact and rendering. The edge paint is cosmetic. The bridge is two separate planks suspended between two ramps. Each course has a shareable URL and loads its own world. Desktop models remain unchanged.
 
 The live inset takes its pose from MuJoCo’s `stereo_left` camera, its vertical field of view from `cam_fovy` and its aspect ratio from `cam_resolution`. The browser renders the Three.js scene at up to 640 × 360 (384 × 216 in CPU view), with a target cadence of 10 Hz in simulation time. The optical view excludes the point cloud and rover geometry. The pitch control sets the MJCF head servo while driving and positions the joint immediately while paused. It affects both sensors.
 
-`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor in the test courses. Group 3 rover proxies are excluded. On the Moon, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on the Moon to make the shadows easier to see.
+`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor on the ramp and bridge courses. Group 3 rover proxies are excluded. On the Moon and soil playground, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on both deformable surfaces so that the tracks are easy to see.
+
+## Soil playground
+
+Open [Soil playground](https://pastord.github.io/promise-rover-models/?view=mujoco&course=playground). The five lanes share a 32 × 32 m level field. You can drive between them or use **Start lane**. The **Course map** button toggles an overhead view. The camera menu also includes **Wheel tracks**. Selecting a new start or soil clears the tracks. Gravity stays at the selected value and defaults to 1.62 m/s² for direct comparisons with the Moon.
+
+Each ramp climbs over a horizontal run of 5 m to a 4 m deck, then descends at the same angle. The 5°, 15° and 25° grades rise 0.44, 1.34 and 2.33 m, respectively. The steepest ramp tests traction and the rover can stall, especially with Earth gravity. Compare the measured horizontal speed and body pitch in the viewport with the commanded speed. Positive pitch indicates nose up.
+
+**Smooth bands** load the wheels on both sides together. **Staggered moguls** offset neighboring rows by half a cycle to articulate the suspension. Both lanes have a level base with flat approaches between sections. **Starting wavelength** lets you skip to any section. Drive straight to cover the remaining sections in sequence.
+
+| Start | Wavelength | Nominal crest height | Cycles |
+|---|---:|---:|---:|
+| Wheel diameter | 0.53 m | 4.7 cm | 8 |
+| Front to middle axle | 1.19 m | 10.7 cm | 4 |
+| Rover length over the wheels | 2.79 m | 25.1 cm | 2 |
+
+The [generator](playground.py) reads wheel radius and steering centers at build time. It writes the terrain to `playground.bin` for the `playground.xml` height field. The base mesh samples every 6.25 cm. Each 25 cm soil tile spans 4 × 4 base cells and uses the same 24 × 24 [SCM grid](#deformable-wheel-tracks) as the Moon. Terrain profiles, tire loading, tread marks, cameras and OS1 ranges share the same surface. Lane markings are visual guides.
+
+**Lunar regolith** uses the Moon preset below. **Beach sand** represents dry sand using [NASA/TM-20250006958, table 1](https://ntrs.nasa.gov/api/citations/20250006958/downloads/TM-20250006958.pdf#page=12). Its Bekker parameters are `n = 1.1`, `k_c = 990 N/m^(n+1)` and `k_φ = 1,528,430 N/m^(n+2)`. Cohesion is 1,040 Pa and the friction angle is 28°. We use a shear displacement length of 0.025 m, the upper end of the [dry sand range in appendix B](https://pure.tue.nl/ws/files/390691237/1755455-ModellingVehicleDynamicsAndTerrainInteractionOfTrackedVehiclesToAnalyzeEnergyConsumption.pdf#page=102). Moisture, particle transport and berm formation are outside this model.
 
 ## Lunar terrain and illumination
 
@@ -58,7 +76,7 @@ Each column stores permanent sinkage and, while loaded, tangential displacement.
 | Friction angle φ | 35° |
 | Shear displacement length K | 0.018 m |
 
-For wheel width `b` and penetration `z` below undisturbed ground, the loading limit is `p = (k_c/b + k_φ) z`. Unloading and reloading follow a stiffer elastic line from the retained depth. When the loading limit is reached, the stored depth increases to `z − p/k_e`. Repeating the same penetration leaves the same rut. The elastic stiffness `k_e = 3.2 MPa/m` and normal damping `10 kPa·s/m` are numerical assumptions. Damping acts on the instantaneous force and cannot permanently deepen a rut on its own.
+For wheel width `b` and penetration `z` below undisturbed ground, the loading limit is `p = (k_c/b + k_φ) z^n`, with `n = 1` on the Moon. Unloading and reloading follow a stiffer elastic line from the retained depth. When the loading limit is reached, the stored depth increases to `z − p/k_e`. Repeating the same penetration leaves the same rut. The elastic stiffness `k_e = 3.2 MPa/m` and normal damping `10 kPa·s/m` are numerical assumptions. Damping acts on the instantaneous force and cannot permanently deepen a rut on its own.
 
 Janosi–Hanamoto shear opposes accumulated contact slip `j` with magnitude `(c + p tan φ) (1 − exp(−|j|/K))`. Shear memory is limited to four K and resets on loss of contact. The simulator sums forces and moments about each wheel centre and supplies them between MuJoCo's `mj_step1` and `mj_step2`. Collision masks exclude duplicate wheel–ground forces. Rocks and non-wheel rover parts keep rigid contacts. **Rigid** restores the original height-field contacts for comparison.
 
@@ -82,7 +100,7 @@ The low-Sun views in [MARE](https://raulcastar.me/mare/) and the pits and chippe
 
 WebGL selects meshes by apparent size. A nearby rock with radius at least 36 cm has 4,992 triangles. Distant rocks have 288. Canvas uses smaller meshes, applies the displacement at load time and samples the normal map while drawing. The original convex rock shapes remain in MuJoCo for contact and OS1 ray casting. Rendered edges and small cavities can differ from these simpler shapes.
 
-`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry, shadow sampling, beam power, lamp alignment, soil loading and unloading, retained tracks, range changes, rigid mode, map contents and rock triangle budgets. Chrome tests exercise all three environments, tilt, camera enlargement, night and noon, all four lighting combinations, the wheel tracks camera, soil switching, controls, focus loss, lidar and reset.
+`node web/test_drive.mjs` checks suspension travel and contact pairs, drives across the bridge and lunar relief, compares accelerated lunar scans to MuJoCo, checks the left camera transform and verifies solar geometry, shadow sampling, beam power, lamp alignment, soil loading and unloading, retained tracks, range changes, rigid mode, map contents and rock triangle budgets. Playground checks cover ramp grades, wavelength, stagger, soil response and lidar returns. Chrome tests exercise all four environments, tilt, camera enlargement, night and noon, all four lighting combinations, the wheel tracks camera, soil switching, controls, focus loss, lidar and reset.
 
 ## Rendering and deployment
 

@@ -42,7 +42,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
 
   // Interpolate depth and lighting in screen space. A depth buffer keeps
   // overlapping suspension parts correct even as the camera or joints move.
-  function triangle(a, b, c, color, grain, soil, rock, terrain) {
+  function triangle(a, b, c, color, grain, soil, rock, terrain, bed) {
     if (a.z < -1 || b.z < -1 || c.z < -1 || a.z > 1 || b.z > 1 || c.z > 1) return;
     const left = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x)));
     const right = Math.min(width - 1, Math.floor(Math.max(a.x, b.x, c.x)));
@@ -64,7 +64,12 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
         depth[offset] = z;
         let light = 255 * (a.light*w + b.light*u + c.light*v);
         let beam = 0, albedo = 255;
-        if (soil || terrain) {
+        if (bed) {
+          const q = w*a.q+u*b.q+v*c.q;
+          const tx = Math.max(0,Math.min(bed.width-1,Math.floor((w*a.u+u*b.u+v*c.u)/q)));
+          const ty = Math.max(0,Math.min(bed.height-1,Math.floor((w*a.v+u*b.v+v*c.v)/q)));
+          light *= bed.data[4*(ty*bed.width+tx)]/255;
+        } else if (soil || terrain) {
           const divisor = w*a.q + u*b.q + v*c.q;
           beam = (w*a.beam+u*b.beam+v*c.beam)/divisor;
           let sunlight = lunar.daylight;
@@ -116,6 +121,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     const {attributes, index} = mesh.geometry;
     const grain = soil && mesh.material.map.image.data;
     const terrain = mesh.material.userData.terrain;
+    const bed = mesh.material.userData.bed;
     const rock = lunar && mesh.material.displacementMap && mesh.material;
     const count = attributes.position.count;
     mvp.multiplyMatrices(projection, mesh.matrixWorld);
@@ -131,7 +137,16 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
         p.light = 1;
         continue;
       }
-      if (soil || terrain) p.q = farFactor - p.z;
+      if (soil || terrain || bed) p.q = farFactor - p.z;
+      if (bed) {
+        p.u = attributes.uv.getX(i)*bed.width*p.q;
+        p.v = (1-attributes.uv.getY(i))*bed.height*p.q;
+        normal.fromBufferAttribute(attributes.normal,i);
+        const light = Math.max(0, (3*normal.x-normal.y+normal.z)/Math.sqrt(11));
+        const distance = (attributes.position.getX(i)-focus.x)**2 + (attributes.position.getY(i)-focus.y)**2;
+        p.light = (.49+1.18*light)*Math.sqrt(attributes.color.getX(i))*(1-.62*Math.max(0,1-distance/2.9));
+        continue;
+      }
       if (terrain) {
         // Match the GPU's perspective-correct world position interpolation.
         p.wx = world.x*p.q;
@@ -165,11 +180,13 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
         p.light = terrain ? .92*Math.sqrt(direct) : .57 + .17*normal.z + .49*direct;
       }
     }
-    for (let i = 0; i < (index?.count ?? count); i += 3) {
+    const {start,count:drawCount} = mesh.geometry.drawRange;
+    const end = Math.min(start+drawCount,index?.count ?? count);
+    for (let i = start; i < end; i += 3) {
       const a = index ? index.getX(i) : i;
       const b = index ? index.getX(i+1) : i+1;
       const c = index ? index.getX(i+2) : i+2;
-      triangle(points[a], points[b], points[c], color, grain, soil, rock, terrain);
+      triangle(points[a], points[b], points[c], color, grain, soil, rock, terrain, bed);
     }
   }
 
@@ -211,7 +228,9 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     }
   }
 
+  let focus;
   function render(scene, camera, grid, markers, origin) {
+    focus = origin;
     lunar = scene.userData.sun;
     farFactor = -camera.projectionMatrix.elements[10];
     if (lunar) sun.set(lunar.east, lunar.north, lunar.up);

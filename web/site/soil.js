@@ -1,29 +1,50 @@
-// Sparse soil contact model for the Moon course. Each touched 25 cm terrain
-// cell gets its own grid of soil columns. Nodes on a seam belong to the tile
+// Sparse soil contact model. Each touched 25 cm terrain tile gets
+// its own grid of soil columns. Nodes on a seam belong to the tile
 // on their east/north side. Depth is positive down from the virgin surface.
 export const subdivisions = 24;
 
 // Lunar Sourcebook, Table 9.14, in SI (n = 1). See web/README.md for the
 // additional numerical assumptions about unloading, damping and tread relief.
 export const lunarSoil = {
-  kc:1400, kPhi:820000, cohesion:170, friction:Math.tan(35*Math.PI/180),
+  exponent:1, kc:1400, kPhi:820000, cohesion:170, friction:Math.tan(35*Math.PI/180),
   shearLength:.018, elastic:3.2e6, damping:10000
 };
 
-// Use the same SW-NE triangle diagonal as MuJoCo for contact and rendering.
-function baseHeight(h, east, north, ne, u, v) {
-  return h + (u>v ? u*(east-h)+v*(ne-east) : u*(ne-north)+v*(north-h))/subdivisions;
-}
+// Dry sand, NASA/TM-20250006958, Table 1. Use the loose end of the
+// published shear displacement range. Both presets use the same solver.
+export const beachSand = {
+  exponent:1.1, kc:990, kPhi:1528430, cohesion:1040, friction:Math.tan(28*Math.PI/180),
+  shearLength:.025, elastic:3.2e6, damping:10000
+};
 
-export function createSoil({n, half, low, span}, samples) {
-  const count = n-1, cell = 2*half/count, step = cell/subdivisions;
+export function createSoil({n, half, low, span, tileCells=1}, samples) {
+  const count = (n-1)/tileCells, cell = 2*half/count, step = cell/subdivisions;
+  const stride = subdivisions/tileCells;
+  if (!Number.isInteger(stride) || !Number.isInteger(count)) throw Error('Misaligned soil grid');
   const heights = Float64Array.from(samples, h => low+span*h);
   const tiles = new Array(count*count), dirty = new Set();
   const patches = new Array(count*count);
-  let observer;
+  let observer, properties = lunarSoil;
   const stats = {sinkage:0, rut:0, loaded:0, load:0};
   const size = subdivisions*subdivisions;
   let tick = 0, dt;
+
+  // One tile covers 1x1 Moon cells or 4x4 playground cells. Use all
+  // interior samples for the contact bound, including narrow ripple crests.
+  const tops = new Float64Array(count*count).fill(-Infinity);
+  for (let j=0; j<count; j++) for (let i=0; i<count; i++) {
+    const key = j*count+i, first = (j*n+i)*tileCells;
+    for (let v=0; v<=tileCells; v++) for (let u=0; u<=tileCells; u++) {
+      tops[key] = Math.max(tops[key], heights[first+v*n+u]);
+    }
+  }
+  // Same SW-NE triangle diagonal as MuJoCo in every base cell.
+  function baseHeight(x,y) {
+    const i = Math.min(n-2, Math.floor(x/stride)), j = Math.min(n-2, Math.floor(y/stride));
+    const u = x-i*stride, v = y-j*stride, k = j*n+i;
+    const h = heights[k], east = heights[k+1], north = heights[k+n], ne = heights[k+n+1];
+    return h + (u>v ? u*(east-h)+v*(ne-east) : u*(ne-north)+v*(north-h))/stride;
+  }
 
   function tileAt(i, j) {
     const key = j*count+i;
@@ -33,7 +54,8 @@ export function createSoil({n, half, low, span}, samples) {
     }
     return tiles[key];
   }
-  function reset() {
+  function reset(preset = properties) {
+    properties = preset;
     observer?.clear();
     tiles.fill(undefined);
     patches.fill(undefined);
@@ -53,12 +75,11 @@ export function createSoil({n, half, low, span}, samples) {
   function flush() {
     if (!dirty.size) return;
     for (const key of dirty) {
-      const i = key%count, j = Math.floor(key/count), k = j*n+i;
-      const h = heights[k], east = heights[k+1], north = heights[k+n], ne = heights[k+n+1];
+      const i = key%count, j = Math.floor(key/count);
       const patch = patches[key] ??= new Float32Array((subdivisions+1)**2);
       for (let v=0; v<=subdivisions; v++) for (let u=0; u<=subdivisions; u++) {
-        const base = baseHeight(h,east,north,ne,u,v);
-        patch[v*(subdivisions+1)+u] = base-depthAt(i*subdivisions+u,j*subdivisions+v);
+        const x = i*subdivisions+u, y = j*subdivisions+v;
+        patch[v*(subdivisions+1)+u] = baseHeight(x,y)-depthAt(x,y);
       }
       observer?.update(key, i, j, patch);
     }
@@ -72,7 +93,7 @@ export function createSoil({n, half, low, span}, samples) {
   // Integrate a wheel's wrench about its centre of mass. MuJoCo supplies
   // world-frame angular and linear velocities and the rotating wheel frame.
   function contact(x, y, z, rotation, k, velocity, radius, width, wrench, offset) {
-    const {kc, kPhi, cohesion, friction, shearLength, elastic, damping} = lunarSoil;
+    const {exponent, kc, kPhi, cohesion, friction, shearLength, elastic, damping} = properties;
     const stiffness = kc/width+kPhi;
     const [wx,wy,wz,vx,vy,vz] = velocity;
     // Local +Y is the axle. Project it onto the horizontal, preserving
@@ -94,11 +115,8 @@ export function createSoil({n, half, low, span}, samples) {
     const j1 = Math.min(count-1,Math.floor((y+half+dy)/cell));
     let X=0, Y=0, Z=0, Mx=0, My=0, Mz=0;
     for (let j=j0; j<=j1; j++) for (let i=i0; i<=i1; i++) {
-      const index = j*n+i, h = heights[index];
-      const east = heights[index+1], north = heights[index+n], ne = heights[index+n+1];
-      const top = Math.max(h,east,north,ne)-z;
+      const key = j*count+i, top = tops[key]-z;
       if (top < -radius*c - Math.abs(s)*width/2) continue;
-      const key = j*count+i;
       let tile = tiles[key];
       const left = i*cell-half-x, bottom = j*cell-half-y;
       const x0 = Math.max(0,Math.ceil((-dx-left)/step));
@@ -116,7 +134,7 @@ export function createSoil({n, half, low, span}, samples) {
           const side = (b-s*down)/c;
           const rz = (b*s-down)/c;
           if (Math.abs(side) >= width/2 || rz >= top) continue;
-          const ground = baseHeight(h,east,north,ne,u,v);
+          const ground = baseHeight(i*subdivisions+u,j*subdivisions+v);
           const depth = ground-z-rz;
           if (depth <= 0) continue;
           // Approximate the 48 curved grousers with a shallow periodic
@@ -133,7 +151,7 @@ export function createSoil({n, half, low, span}, samples) {
 
           // Elastic unloading/reloading up to the Bekker yield envelope.
           // Only exceeding the historical load can deepen the permanent rut.
-          const yieldStress = stiffness*penetration;
+          const yieldStress = stiffness*(exponent === 1 ? penetration : penetration**exponent);
           const pressure = Math.min(yieldStress, elastic*(penetration-old));
           const plastic = penetration-yieldStress/elastic;
           if (plastic > old+1e-7) {
