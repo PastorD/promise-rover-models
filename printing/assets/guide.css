@@ -645,3 +645,46 @@ canvas {
   .choicesBar { padding: 5px; }
   .printList a { text-decoration: none; }
 }
+
+.comparison th[scope="row"] {background: transparent; color: inherit;}
+.comparison tr.selected {background: #e7f2f8;}
+.comparison a {white-space: nowrap; font-weight: 650;}
+.comparison td:nth-child(-n+4), .comparison th:nth-child(n+2):nth-child(-n+4) {text-align: center;}
+.buildPreview {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  gap: 24px;
+  align-items: center;
+  margin: 20px 0;
+}
+.buildPreview img {width: 100%; border-radius: 9px;}
+.buildPreview h3 {margin-top: 0;}
+.buildPreview a {font-weight: 650;}
+#steps {padding: 0; list-style: none; counter-reset: step;}
+#steps li {
+  position: relative;
+  padding: 16px 8px 16px 60px;
+  border-top: 1px solid var(--line);
+  break-inside: avoid;
+}
+#steps li::before {
+  counter-increment: step;
+  content: counter(step, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  background: #096788;
+  color: white;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-weight: 700;
+}
+#steps strong, #steps small {display: block;}
+#steps small {margin: 5px 0 0; font-size: 15px; color: #145c7b;}
+#mechanism p {margin: 0 18px 18px; font-size: 14px;}
+#fixedJoints summary {font-weight: 650; cursor: pointer;}
+@media (max-width: 650px) {
+  .buildPreview {grid-template-columns: 1fr; gap: 10px;}
+  .comparison table {font-size: 14px;}
+  .comparison td, .comparison th {padding: 8px;}
+  .comparison th:nth-child(5), .comparison td:nth-child(5) {display:none;}
+}

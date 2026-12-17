@@ -1,4 +1,4 @@
-"""Verify the exported plates and both wheel configurations at all running gaps."""
+"""Check the 37 plates, individual solids, layers and rigid-frame wheel geometry."""
 
 import argparse
 from itertools import combinations
@@ -8,6 +8,7 @@ from pathlib import Path
 import lib3mf
 import numpy as np
 import samples
+import levels
 import shapely
 import steering as s
 import trimesh as tm
@@ -156,7 +157,7 @@ def verify_plate(path, data):
     for key, mesh in layout.geometry.items():
         target = next(t for k, t, x, y in data if k == key)
         assert np.allclose(mesh.triangles, target.triangles, atol=1e-6, rtol=0)
-        solids(mesh, 2 if key in PARTS or "-0." in key else 1)
+        solids(mesh, 2 if key in PARTS or key == "24-Guide" or "-0." in key else 1)
     print(
         path.name,
         len(data),
@@ -172,6 +173,8 @@ def verify_group(directory, pieces, layouts):
         assert np.allclose(mesh.triangles, stl.triangles, rtol=0, atol=1e-5)
         stl.merge_vertices()
         solids(stl, len(pieces[name]))
+        if name == "13-Display":
+            continue  # slicer-generated supports under the hull
         for j, part in enumerate(pieces[name]):
             layers(f"{name}/{j}", part)
     for name, layout in layouts.items():
@@ -217,7 +220,9 @@ def test_gauges():
 def verify_gap(root, i):
     print(f"\n0.{i}0 mm")
     parts = {k: f() for k, f in PARTS.items()}
-    verify_group(root / f"0.{i}0mm", parts, GAP_PLATES)
+    verify_group(
+        root / f"0.{i}0mm", parts | levels.variable(), GAP_PLATES | levels.FIT_PLATES
+    )
     tests = samples.row(i)
     for k in ("Mast", "Hub", "Auger"):
         for j, part in enumerate(tests[k]):
@@ -267,17 +272,19 @@ def verify_gap(root, i):
 
 
 def run(root):
-    assert len(list(root.rglob("*.3mf"))) == 20
-    assert len(list(root.rglob("*.stl"))) == 35
+    assert len(list(root.rglob("*.3mf"))) == 37
+    assert len(list(root.rglob("*.stl"))) == 76
     verify_plate(root / TEST, list(fit_plate()))
     for name, components in samples.gauges().items():
         layers(name, components[0])
-    verify_group(root / "Common", common(), COMMON_PLATES)
+    verify_group(
+        root / "Common", common() | levels.fixed(), COMMON_PLATES | levels.FIXED_PLATES
+    )
     for i in GAPS:
         with fit(i):
             verify_gap(root, i)
     print(
-        "20 plates and 35 STLs passed. Geometric tests only. Check your actual print."
+        "37 plates and 76 STLs passed. Geometric tests only. Check your actual print."
     )
 
 

@@ -89,7 +89,16 @@ class Links(HTMLParser):
 
 def check_plate(path):
     expected = {
-        "00-Fit-tests": 27,
+        "00-Fit-tests": 37,
+        "Display": 1,
+        "Rolling-white": 1,
+        "Rolling-gray": 2,
+        "Tub-white": 1,
+        "Deck-white": 2,
+        "Terrain-gray": 7,
+        "Terrain-orange": 5,
+        "Feed-gray": 4,
+        "Linkage-orange": 3,
         "White": 2,
         "Orange": 5,
         "Gray-steering": 7,
@@ -117,7 +126,19 @@ def check_stl(path):
 def fdm_files():
     """Return an explicit manifest for the shared and selectable files."""
     files = ["README.md", "00-Fit-tests.3mf"]
-    for name in ("White", "Orange", "Gray-steering", "Gray-straight"):
+    for name in (
+        "White",
+        "Orange",
+        "Gray-steering",
+        "Gray-straight",
+        "Display",
+        "Rolling-white",
+        "Rolling-gray",
+        "Tub-white",
+        "Deck-white",
+        "Terrain-gray",
+        "Terrain-orange",
+    ):
         files.append(f"Common/{name}.3mf")
     for name in (
         "01-Chassis",
@@ -130,14 +151,70 @@ def fdm_files():
         "07-Camera",
         "08-Drill-seat",
         "12-Carrier",
+        "13-Display",
+        "14-Body",
+        "15-Runner-L",
+        "15-Runner-R",
+        "16-Tub",
+        "17-Deck",
+        "18-Crank",
+        "20-Keeper",
+        "22-Bogie-L",
+        "22-Bogie-R",
+        "26-Lock-pin",
     ):
         files.append(f"Common/{name}.stl")
     for i in range(1, 6):
         folder = f"0.{i}0mm"
-        for name in ("05-Matte-black", "06-09-Gray", "11-Gray"):
+        for name in (
+            "05-Matte-black",
+            "06-09-Gray",
+            "11-Gray",
+            "Feed-gray",
+            "Linkage-orange",
+        ):
             files.append(f"{folder}/{name}.3mf")
-        for name in ("05-Wheel", "06-Mast", "09-Drill-rail", "10-Auger", "11-Swivel"):
+        for name in (
+            "05-Wheel",
+            "06-Mast",
+            "09-Drill-rail",
+            "10-Auger",
+            "11-Swivel",
+            "19-Equalizer",
+            "21-Rocker-L",
+            "21-Rocker-R",
+            "23-Bogie-pin",
+            "24-Guide",
+            "25-Slide",
+        ):
             files.append(f"{folder}/{name}.stl")
+    builds = json.loads(
+        (ROOT / "assets/builds.js")
+        .read_text()
+        .removeprefix("const buildPlans = ")
+        .strip()
+        .removesuffix(";")
+    )
+    if len(builds) != 5:
+        raise ValueError("Missing FDM build")
+    for build in builds.values():
+        files.append("Manuals/" + build["pdf"])
+        pieces, joints, colors = build["counts"]
+        if (
+            sum(r["qty"] for r in build["rows"]) != pieces
+            or len(set(r["color"] for r in build["rows"])) != colors
+            or sum(len(step["new"]) for step in build["steps"]) != pieces
+        ):
+            raise ValueError("Inventory mismatch in " + build["name"])
+        for row in build["rows"]:
+            dirs = (
+                [f"0.{n}0mm" for n in range(1, 6)]
+                if row["folder"] == "Gap"
+                else ["Common"]
+            )
+            for folder in dirs:
+                if folder + "/" + row["file"] not in files:
+                    raise ValueError("Missing file " + row["file"])
     return files
 
 
@@ -163,7 +240,7 @@ def offline_guide(html, files):
 <body id="top">
   <nav class="guide-nav" aria-label="Guide">
     <a class="guide-brand" href="#top">PROMISE</a>
-    <a href="#fdm">Fit tests</a><a href="#colors">Print by color</a>
+    <a href="#fdm">Builds &amp; fits</a><a href="#colors">Print by color</a>
     <a href="#view">3D view</a><a href="#build">Assembly</a>
   </nav>
   <main>
@@ -176,22 +253,31 @@ def offline_guide(html, files):
   <p>Based on NASA/JPL-Caltech visualization assets. No NASA endorsement is implied.</p></footer>"""
     )
     page = page.replace("<!-- fdm-kit -->", "")
-    for name in ("tests", "exploded", "bar", "fixed", "rover"):
+    previews = {
+        name: data_url(assets / f"{name}.jpg", "image/jpeg")
+        for name in ("display", "straight", "steer", "roll", "terrain")
+    }
+    for name in ("tests", "exploded", "bar", "steer", "rover"):
         path = assets / f"{name}.jpg"
         page = page.replace(f"assets/{name}.jpg", data_url(path, "image/jpeg"))
     # Generate the selection table from the same set of files as the web downloads.
     downloads = {}
     for name in files:
-        if name.endswith((".3mf", "10-Auger.stl")):
+        if name.endswith(".pdf"):
+            page = page.replace(
+                "FDM/" + name, data_url(ROOT / "FDM" / name, "application/pdf")
+            )
+        if name.endswith((".3mf", "10-Auger.stl", "06-Mast.stl")):
             if name == "00-Fit-tests.3mf":
                 page = page.replace("FDM/" + name, data_url(ROOT / "FDM" / name))
             else:
                 downloads[name] = data_url(ROOT / "FDM" / name)
                 page = page.replace(f'href="FDM/{name}"', f'href="{name}"')
-    if len(downloads) != 24 or 'src="assets/' in page or 'href="FDM/' in page:
+    if len(downloads) != 46 or 'src="assets/' in page or 'href="FDM/' in page:
         raise ValueError("Offline guide is incomplete")
     page += "<script>window.plateFiles=" + json.dumps(downloads) + ";</script>\n"
-    for script in ("parts.js", "viewer.js"):
+    page += "<script>window.previews=" + json.dumps(previews) + ";</script>\n"
+    for script in ("parts.js", "builds.js", "extra.js", "viewer.js"):
         page += (
             "<script>" + (assets / script).read_text(encoding="utf-8") + "</script>\n"
         )
@@ -204,7 +290,7 @@ def kit(html, site):
     actual = {
         p.relative_to(folder).as_posix()
         for p in folder.rglob("*")
-        if p.suffix in {".stl", ".3mf"}
+        if p.suffix in {".stl", ".3mf", ".pdf"}
     }
     if diff := actual.symmetric_difference(set(files) - {"README.md"}):
         raise ValueError(f"FDM manifest mismatch: {sorted(diff)}")
@@ -228,7 +314,9 @@ def kit(html, site):
     with ZipFile(target) as archive:
         if archive.testzip() or len(set(archive.namelist())) != len(files) + 3:
             raise ValueError("Incomplete PROMISE-FDM.zip")
-    print("Verified 20 FDM plates, 35 STLs and the offline kit")
+    print(
+        "Verified 37 FDM plates, 76 STLs, five illustrated manuals and the offline kit"
+    )
 
 
 def check_links(html, directory):

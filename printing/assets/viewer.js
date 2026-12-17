@@ -1,44 +1,101 @@
 (() => {
   "use strict";
-  const parts = promiseParts;
+  const parts = promiseParts.concat(moreParts);
   const $ = (s) => document.getElementById(s),
     canvas = $("orbit"),
     gl = canvas.getContext("webgl2", { antialias: true, alpha: true });
   // Keep downloads usable without WebGL, including in the offline guide.
   function printList() {
     const style = $("frame").value;
+    const plan = buildPlans[style];
+    const single = style === "display";
+    const steering = style === "steer" || style === "terrain";
+    const tools = steering || style === "straight";
     $("viewFrame").value = style;
-    for (const row of document.querySelectorAll("[data-style]"))
-      row.hidden = row.dataset.style !== style;
-    for (const a of document.querySelectorAll(".printList a")) {
-      const dir = a.previousElementSibling;
-      if (dir.textContent !== "Common/") dir.textContent = $("gap").value + "mm/";
-      const path = dir.textContent + a.download;
-      const safePath =
-        /^(?:Common|0\.(?:10|20|30|40|50)mm)\/[A-Za-z0-9-]+\.(?:3mf|stl)$/.test(path)
-          ? path
-          : "Common/White.3mf";
-      const file = window.plateFiles?.[path];
-      const safeFile =
-        typeof file === "string" &&
-        /^data:application\/octet-stream;base64,[A-Za-z0-9+/]*={0,2}$/.test(file);
-      a.href = safeFile ? file : "FDM/" + safePath;
+    $("gap").parentElement.hidden = single;
+    $("alignment").hidden = !steering;
+    $("fixedJoints").hidden = single;
+    $("pickName").textContent = plan.name + " · " + plan.counts[0] + (single ? " piece" : " pieces");
+    $("description").textContent = plan.blurb;
+    $("guidance").textContent = single
+      ? "Start at 50% for a 121 mm model. Enable bed-only supports and keep all six tires on the bed."
+      : "Print at 100% with supports off. Use the same settings as the test plate." +
+        (style === "terrain" ? " Match the clearance on Feed-gray and Linkage-orange." : "");
+    const photo = window.previews?.[style] || "assets/" + style + ".jpg";
+    for (const img of [$("pickPhoto"), $("fallback").querySelector("img")]) {
+      img.src = photo;
+      img.alt = "PROMISE · " + plan.name;
     }
-    $("fallback").querySelector("img").src = document.querySelector(
-      style === "steer" ? "#colors figure:first-child img" : "#colors figure:last-child img"
-    ).src;
+    for (const tr of document.querySelectorAll("[data-model]"))
+      tr.classList.toggle("selected", tr.dataset.model === style);
+    for (const link of document.querySelectorAll(".manualLink")) {
+      link.href = $("pdf-" + style).href;
+      link.download = plan.pdf;
+      link.textContent = plan.name + " manual · " + plan.steps.length + " steps · PDF";
+    }
+    $("files").replaceChildren();
+    const swatches = { White: "white", Orange: "orange", "Silver gray": "silver", "Matte black": "black" };
+    for (const row of plan.rows) {
+      const tr = $("files").insertRow();
+      const color = tr.insertCell();
+      const dot = document.createElement("i");
+      dot.className = "swatch " + swatches[row.color];
+      color.append(dot, row.color);
+      const dir = document.createElement("small");
+      const folder = row.folder === "Gap" ? $("gap").value + "mm" : "Common";
+      dir.textContent = folder + "/";
+      const path = dir.textContent + row.file;
+      if (!/^(?:Common|0\.(?:10|20|30|40|50)mm)\/[A-Za-z0-9-]+\.(?:3mf|stl)$/.test(path))
+        throw Error("Unexpected filename");
+      const a = document.createElement("a");
+      const file = window.plateFiles?.[path];
+      a.href = file?.startsWith("data:application/octet-stream;base64,") ? file : "FDM/" + path;
+      a.textContent = a.download = row.file;
+      tr.insertCell().append(dir, a);
+      tr.insertCell().textContent = row.parts;
+    }
+    $("stepsTitle").textContent = plan.name + " · " + (single ? "Print and finish" : "Assembly order");
+    $("steps").replaceChildren();
+    for (const step of plan.steps) {
+      const li = document.createElement("li");
+      const label = document.createElement("strong");
+      label.textContent = step.title;
+      const check = document.createElement("small");
+      check.textContent = step.check;
+      li.append(label, step.text, check);
+      $("steps").append(li);
+    }
     if (!gl) return;
-    $("part").value = "";
-    for (const option of $("part").options)
-      if (["11", "12"].includes(option.value)) option.disabled = style === "straight";
-    for (const el of document.querySelectorAll(".angles, [data-pose]"))
-      el.hidden = style === "straight";
+    $("part").replaceChildren(new Option("Highlight a part", ""));
+    for (const id of Object.keys(plan.labels).sort())
+      $("part").add(new Option(id + " · " + plan.labels[id], id));
+    for (const el of document.querySelectorAll(".angles, [data-pose]")) el.hidden = !steering;
+    $("mechanism").hidden = style !== "terrain";
+    $("deploy").hidden = !tools;
+    $("separate").hidden = $("part").hidden = single;
+    $("spin").closest(".sliders").hidden = single;
+    $("yaw").parentElement.hidden = $("pitch").parentElement.hidden = !tools;
+    $("spin").parentElement.firstChild.textContent = tools ? "Roll & spin " : "Roll ";
   }
-  $("gap").onchange = printList;
-  $("frame").onchange = $("viewFrame").onchange = (event) => {
-    $("frame").value = event.target.value;
+  for (const link of document.querySelectorAll("[data-pick]")) {
+    link.onclick = () => {
+      $("frame").value = link.dataset.pick;
+      $("frame").dispatchEvent(new Event("change"));
+    };
+  }
+  $("gap").onchange = () => {
     printList();
     if (gl) draw();
+  };
+  $("frame").onchange = $("viewFrame").onchange = (event) => {
+    $("frame").value = event.target.value;
+    for (const id of ["rock", "bogieL", "bogieR", "feed", "explode", "pitch", "spin", "yaw"])
+      $(id).value = 0;
+    printList();
+    if (gl) {
+      preset("straight");
+      draw();
+    }
   };
   printList();
   if (!gl) {
@@ -62,14 +119,22 @@
  layout(location=0) in vec3 pos;
  uniform vec3 camera,up,right,center,delta,pivot;
  uniform vec2 size;
- uniform vec3 turn;
+ uniform vec3 turn,linkage;
+ uniform float feed;
  out vec3 pt;
  vec3 ry(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}
  vec3 rz(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
  vec3 rx(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
  void main(){
    vec3 p=pos*.01-pivot;
+   p.x+=feed;
    pt=rz(ry(rx(p,turn.x),turn.y),turn.z)+pivot+delta;
+   vec3 knee=vec3(-44.,0.,63.5);
+   vec3 shaft=vec3(18.,0.,75.5);
+   vec3 beam=vec3(-12.,0.,75.5);
+   pt=ry(pt-knee,linkage.y)+knee;
+   pt=ry(pt-shaft,linkage.x)+shaft;
+   pt=rx(pt-beam,linkage.z)+beam;
    vec3 q=pt-center;
    gl_Position=vec4(vec2(dot(q,right),dot(q,up))*2./size,-dot(q,camera)/630.,1.);
  }`,
@@ -94,7 +159,7 @@
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const names = ["camera", "up", "right", "center", "size", "delta", "pivot", "turn", "color"];
+  const names = ["camera", "up", "right", "center", "size", "delta", "pivot", "turn", "color", "linkage", "feed"];
   const loc = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)]));
   function vec(n, v) {
     gl.uniform3fv(loc[n], v);
@@ -186,8 +251,21 @@
     if (corners.length) span = Math.max(span, (270 + 132 * Math.sin(Math.abs(el)) + 155 * e) / zoom);
     gl.uniform2f(loc.size, (span * w) / h, span);
     vec("center", [-5, 0, 67 + 12 * e + (26 * a) / 90]);
-    for (const p of parts) {
-      if (p.frame !== "both" && p.frame !== $("frame").value) continue;
+    const style = $("frame").value;
+    const terrain = style === "terrain";
+    $("feed").disabled = !terrain || a !== 90;
+    if ($("feed").disabled) $("feed").value = 0;
+    const slide = +$("feed").value;
+    const rock = +$("rock").value * rad;
+    for (const {index, side, bogie} of buildPlans[style].components) {
+      const p = parts[index];
+      if (p.id === "26" && slide > 0 && slide < 70.1) continue;
+      gl.uniform1f(loc.feed, p.id === "10" || p.id === "25" ? slide : 0);
+      vec("linkage", [
+        side ? side * rock : 0,
+        bogie ? +$(side > 0 ? "bogieL" : "bogieR").value * rad : 0,
+        p.id === "19" ? Math.asin((30 / 36.5) * Math.sin(rock)) : 0,
+      ]);
       let rot = [0, 0, 0];
       if (p.j === "mast") rot[2] = y * rad;
       if (p.j === "wheel") rot[1] = r * rad;
@@ -208,8 +286,8 @@
       gl.bindVertexArray(p.obj);
       gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_SHORT, 0);
     }
-    for (let i of ["explode", "pitch", "spin", "yaw", ...corners])
-      $(i + "Out").textContent = $(i).value + (i === "explode" ? "%" : "°");
+    for (let i of ["explode", "pitch", "spin", "yaw", "rock", "bogieL", "bogieR", "feed", ...corners])
+      $(i + "Out").textContent = $(i).value + (i === "explode" ? "%" : i === "feed" ? " mm" : "°");
   }
   let start = null;
   canvas.addEventListener("pointerdown", (ev) => {
@@ -236,7 +314,7 @@
     zoom = 1;
     az = -1.02;
     el = 0.47;
-    for (let id of ["explode", "pitch", "spin", "yaw"]) $(id).value = 0;
+    for (let id of ["explode", "pitch", "spin", "yaw", "rock", "bogieL", "bogieR", "feed"]) $(id).value = 0;
     $("part").value = "";
     if (corners.length) preset("pivot");
     draw();
@@ -246,7 +324,7 @@
     draw();
   };
   $("deploy").onclick = () => {
-    $("pitch").value = +$("pitch").value > 45 ? 0 : 88;
+    $("pitch").value = +$("pitch").value > 45 ? 0 : 90;
     $("explode").value = 0;
     $("yaw").value = -30;
     draw();

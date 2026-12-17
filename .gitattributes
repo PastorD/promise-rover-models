@@ -11,3 +11,6 @@ printing/**/*.3mf binary
 printing/**/*.ply.xz binary
 printing/**/*.zip binary
 printing/assets/parts.js linguist-generated=true
+printing/**/*.pdf binary
+printing/assets/extra.js linguist-generated=true
+printing/assets/builds.js linguist-generated=true

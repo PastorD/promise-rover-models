@@ -1,7 +1,7 @@
 name: Rover explorer
 on:
   push:
-    branches: [main, feature/rover-explorer-ci, feature/3d-printing]
+    branches: [main, feature/rover-explorer-ci, feature/3d-printing, feature/print-levels]
   pull_request:
   workflow_dispatch:
 
@@ -27,6 +27,8 @@ jobs:
       - name: Check the print guide scripts
         run: |
           node --check printing/assets/parts.js
+          node --check printing/assets/builds.js
+          node --check printing/assets/extra.js
           node --check printing/assets/viewer.js
       - name: Build the explorer, simulator, documentation and 3D printing downloads
         run: |

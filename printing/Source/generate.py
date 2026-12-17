@@ -9,6 +9,7 @@ import assembly as base
 import build_steering as steer
 import moving
 import samples
+import levels
 import steering
 from package_fdm import bed, write_3mf
 
@@ -80,10 +81,15 @@ def fit_plate():
         "Hex": (112, 184),
         "Carrier": (151, 184),
         "Socket": (188, 184),
-        "Axles": (128, 228),
+        "Axles": (128, 217),
     }
     for k, p in samples.gauges().items():
         yield k, bed(p), *coords[k]
+    for i in GAPS:
+        with fit(i):
+            male, female = levels.slide_samples()
+            yield f"Track-{i}", bed(male), 29 + 45 * (i - 1), 240
+            yield f"Channel-{i}", bed(female), 47 + 45 * (i - 1), 240
 
 
 def group(path, parts, layouts):
@@ -99,11 +105,19 @@ def group(path, parts, layouts):
 
 def export(folder):
     fdm = folder / "FDM"
-    group(fdm / "Common", common(), COMMON_PLATES)
+    group(
+        fdm / "Common",
+        {**common(), **levels.fixed()},
+        COMMON_PLATES | levels.FIXED_PLATES,
+    )
     write_3mf(str(fdm / TEST), list(fit_plate()))
     for i in GAPS:
         with fit(i):
-            group(fdm / f"0.{i}0mm", {k: f() for k, f in PARTS.items()}, GAP_PLATES)
+            group(
+                fdm / f"0.{i}0mm",
+                {k: f() for k, f in PARTS.items()} | levels.variable(),
+                GAP_PLATES | levels.FIT_PLATES,
+            )
     assets = folder / "assets"
     assets.mkdir(exist_ok=True, parents=True)
     with fit(3):

@@ -34,22 +34,41 @@ def printing(page, url, cpu, results, prefix):
     page.screenshot(path=results / (prefix + "printing-mobile.png"))
     page.set_viewport_size({"width": 1280, "height": 800})
 
-    # Verify the single shared fit plate and the dynamic paths for all ten choices.
+    # Verify the single shared fit plate and the dynamic paths for every build and clearance.
     with page.expect_download() as download:
         locator('#fdm a[download="00-Fit-tests.3mf"]').click()
     assert download.value.path().read_bytes() == (ROOT / "printing/FDM/00-Fit-tests.3mf").read_bytes()
-    for style, count in [("straight", 6), ("steer", 7)]:
+    locator("#frame").select_option("display")
+    expect(locator("#gap")).to_be_hidden()
+    expect(locator(".printList a")).to_have_attribute("href", "FDM/Common/Display.3mf")
+    expect(locator("#steps li")).to_have_count(3)
+    for style, count, steps in [("roll", 3, 6), ("straight", 6, 14), ("steer", 7, 20), ("terrain", 10, 30)]:
         locator("#frame").select_option(style)
+        expect(locator("#steps li")).to_have_count(steps)
+        href = locator(".manualLink").first.evaluate("a => a.href")
+        assert href.startswith(guide + "FDM/Manuals/")
+        assert (OUT / href.removeprefix(url)).read_bytes().startswith(b"%PDF-")
         for gap in ("0.10", "0.20", "0.30", "0.40", "0.50"):
             locator("#gap").select_option(label=gap)
             files = locator(".printList tr:visible a").evaluate_all("links => links.map(a => a.href)")
             assert len(files) == count
             assert guide + f"FDM/{gap}mm/05-Matte-black.3mf" in files
-            assert (guide + f"FDM/{gap}mm/11-Gray.3mf" in files) == (style == "steer")
+            assert (guide + f"FDM/{gap}mm/11-Gray.3mf" in files) == (style in ("steer","terrain"))
             for file in files:
                 assert file.startswith((guide + "FDM/Common/", guide + f"FDM/{gap}mm/"))
                 assert (OUT / file.removeprefix(url)).is_file()
     if not cpu:
+        expect(locator("#mechanism")).to_be_visible()
+        expect(locator("#feed")).to_be_disabled()
+        locator("#deploy").click()
+        expect(locator("#pitch")).to_have_value("90")
+        locator("#feed").fill("70.1")
+        expect(locator("#feedOut")).to_have_text("70.1 mm")
+        locator("#rock").fill("7")
+        locator("#bogieL").fill("-12")
+        locator("#bogieR").fill("12")
+        locator("#deploy").click()
+        expect(locator("#feed")).to_have_value("0")
         locator("#separate").click()
         expect(locator("#explode")).to_have_value("100")
         locator("#viewFrame").select_option("straight")

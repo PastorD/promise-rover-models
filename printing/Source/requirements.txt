@@ -7,3 +7,7 @@ numpy==2.3.5
 scipy==1.17.0
 networkx==3.7
 lxml
+
+# Illustrated assembly manuals and gallery
+Pillow==13.0.0
+reportlab==4.4.10
