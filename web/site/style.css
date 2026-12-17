@@ -161,17 +161,23 @@ article th {background:#202730}
 .cloud-key span+span:before {background:#ffea94}
 #mujoco .cloud-key {padding-bottom:12px;border-bottom:1px solid var(--line)}
 #mujoco .cloud-key+h3 {margin-top:14px}
-.courses {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 12px}
+.courses {display:grid;grid-template-columns:repeat(3,1fr) 2fr;gap:5px;margin:10px 0 12px}
 .courses a {
-  padding:9px 4px;text-align:center;border-radius:6px;font-size:14px;font-weight:600;
+  display:grid;align-items:center;padding:9px 3px;text-align:center;border-radius:6px;font-size:13px;font-weight:600;
   color:#c6d0dc;background:#202730;border:1px solid #3a434f
 }
 .courses a:hover {border-color:#a68365;text-decoration:none}
 .courses a[aria-current] {color:var(--accent);background:#362a22;border-color:#c1824c}
-#sun-controls {border-block:1px solid var(--line)}
+#sun-controls {border-top:1px solid var(--line)}
+#ground-controls {border-block:1px solid var(--line)}
 #sun-controls .field {margin-bottom:0}
 #solar-angles,.camera-fov,.lamp-spec,#soil-stats {font:12px var(--mono);color:#b8c6d4}
-#sun-controls .soil {border-top:1px solid var(--line);padding:10px 0}
+#ground-controls .row {padding:0 0 9px}
+#ground-controls .soil {padding-top:10px}
+#ground-controls select {max-width:66%}
+#wavelengths {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+#wavelengths button {font-size:13px;padding:6px 2px}
+#wavelengths span {display:block;font:12px var(--mono);margin-top:3px}
 #soil-stats {color:#efbb82}
 #sun-controls .lighting {gap:6px 20px;flex-wrap:wrap;border-top:1px solid var(--line)}
 .lamp-spec {font-size:11px;padding-bottom:12px;line-height:1.5}
@@ -190,6 +196,7 @@ article th {background:#202730}
 #viewport:has(#feed:not([hidden])) #hint {display:none}
 #viewport:has(#feed:not([hidden])) #axis {top:85px;bottom:auto}
 #viewport:has(#feed:not([hidden])) #axis canvas {width:60px;height:60px}
+#viewport:has(#angle option[value=map]:checked) :is(#feed,.source,#hint,#axis) {display:none}
 @media(max-width:760px) {
   #feed {width:30%;min-width:100px;bottom:8px;left:9px}
   #feed span {font-size:9px;padding:1px 3px;top:3px;left:3px}

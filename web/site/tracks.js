@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { subdivisions as m } from './soil.js';
 
-// Replace just the two triangles of each disturbed terrain cell. This keeps
+// Replace just the triangles of each disturbed terrain tile. This keeps
 // the depth test, close-up silhouettes and both cameras on the same surface.
-export function trackSurface(soil, ground, config, lamps, canvasPatch) {
+export function trackSurface(soil, ground, config, lamps, makeSurface) {
+  const cells = config.tileCells ?? 1;
   const patches = new Map();
   const source = ground.geometry.index;
   const original = source.array.slice(0, 6*(config.n-1)**2);
@@ -23,19 +24,22 @@ export function trackSurface(soil, ground, config, lamps, canvasPatch) {
     for (let v=0; v<=m; v++) for (let u=0; u<=m; u++) {
       g.attributes.position.setXY(v*stride+u, (i*m+u)*soil.step-config.half, (j*m+v)*soil.step-config.half);
     }
-    const canvas = canvasPatch?.(g);
-    const mesh = canvas ? canvas.mesh : new T.Mesh(g, ground.material);
+    const surface = makeSurface?.(g);
+    const mesh = surface?.mesh ?? new T.Mesh(g, ground.material);
     mesh.receiveShadow = true;
     ground.add(mesh);
-    const patch = {mesh, shadow:lamps.addSurface(g), shade:canvas?.shade};
+    const patch = {mesh, shadow:lamps?.addSurface(g), shade:surface?.shade, refresh:surface?.refresh};
     patches.set(key, patch);
-    source.array.fill(0,6*key,6*key+6);
+    for (let row=0; row<cells; row++) {
+      const first = 6*((j*cells+row)*(config.n-1)+i*cells);
+      source.array.fill(0,first,first+6*cells);
+    }
     source.needsUpdate = true;
     return patch;
   }
 
   function update(key,i,j,heights) {
-    const {mesh} = patches.get(key) ?? makePatch(key,i,j);
+    const {mesh,refresh} = patches.get(key) ?? makePatch(key,i,j);
     const g = mesh.geometry, {position, rut} = g.attributes;
     const {depthAt, step} = soil;
     for (let v=0; v<=m; v++) for (let u=0; u<=m; u++) {
@@ -49,7 +53,8 @@ export function trackSurface(soil, ground, config, lamps, canvasPatch) {
     // Three also uses these normals for the Sun shadow map's receiver bias.
     g.computeVertexNormals();
     g.computeBoundingSphere();
-    lamps.invalidate();
+    refresh?.();
+    lamps?.invalidate();
   }
 
   function clear() {
@@ -61,7 +66,7 @@ export function trackSurface(soil, ground, config, lamps, canvasPatch) {
     patches.clear();
     source.array.set(original);
     source.needsUpdate = true;
-    lamps.invalidate();
+    lamps?.invalidate();
   }
 
   soil.observe({update,clear});
@@ -73,7 +78,7 @@ export function trackSurface(soil, ground, config, lamps, canvasPatch) {
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for (const {mesh,shade} of patches.values()) {
       mesh.visible = frustum.intersectsSphere(mesh.geometry.boundingSphere);
-      if (mesh.visible) shade(camera,sun);
+      if (mesh.visible) shade?.(camera,sun);
     }
   };
 }

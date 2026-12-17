@@ -3,6 +3,7 @@ import { createDrive } from './drive.js';
 import { viewport } from './scene.js';
 import { addCourse } from './course.js';
 import { moonWorld } from './moon.js';
+import { playgroundWorld } from './playground.js';
 import { terrainRay } from './heightfield.js';
 import { createSoil } from './soil.js';
 import { driveKeys } from './controls.js';
@@ -11,7 +12,7 @@ import { asset, glb, read, robot } from './robot.js';
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const mode = ['mujoco', 'clip'].find(name => params.get('view') === name) ?? 'explore';
-const course = mode === 'mujoco' && (['bridge','moon'].find(id => id === params.get('course')) || 'ramp');
+const course = mode === 'mujoco' && (['bridge','moon','playground'].find(id => id === params.get('course')) || 'ramp');
 const name = document.querySelector('nav [data-view="' + mode + '"]');
 name.setAttribute('aria-current', 'page');
 document.title = 'PROMISE rover · ' + name.textContent;
@@ -170,20 +171,24 @@ function solarControl(config, setHour) {
 async function simulation(scene, {base, joints, presets:poses, courses, lidar}) {
   $('loading').textContent = 'Starting MuJoCo WebAssembly…';
   document.querySelector('[data-course="' + course + '"]').setAttribute('aria-current', 'page');
-  const lunar = course === 'moon', config = courses[course];
+  const lunar = course === 'moon', field = course === 'playground', config = courses[course];
   const [{default: load}, xml, rays, heights, horizon, fines, basalt] = await Promise.all([
     import('./vendor/mujoco.js'), read(course === 'ramp' ? 'dynamics.xml' : course + '.xml'),
-    binary('os1.bin'), lunar && binary('moon.bin'), lunar && binary('horizon.bin'),
+    binary('os1.bin'), (lunar || field) && binary(course+'.bin'), lunar && binary('horizon.bin'),
     lunar && binary('fines.bin', Int8Array), lunar && binary('basalt.bin', Uint8Array)
   ]);
   if (course === 'bridge') {
     $('course-note').textContent = 'Climb 56 cm, cross the two 4 m planks, then tackle staggered slopes.';
     $('objects').textContent = 'Bridge & slopes';
   }
-  const soil = lunar ? createSoil(config, heights) : null;
+  const soil = heights ? createSoil(config, heights) : null;
+  const start = field && playgroundWorld(scene, config, heights, soil);
   if (lunar) {
     solarControl(config, moonWorld(scene, config, heights, horizon, fines, basalt, base, soil));
     $('objects').textContent = 'Rocks';
+  }
+  if (soil) {
+    $('ground-controls').hidden = false;
     $('lidar').checked = false;
     $('returns').textContent = 'Off';
   }
@@ -195,8 +200,8 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   $('fov').textContent = Math.round(T.MathUtils.radToDeg(hfov)) + '° HFOV';
   const qpos = [...joints.values()].map(j => [j, drive.address(j.name)]);
   const rocker = drive.address('rocker_left_joint'), bogie = drive.address('bogie_left_joint');
-  const scanner = drive.scanner(lidar, rays, lunar ? terrainRay(config, heights, soil) : undefined);
-  const cloud = addCourse(scene, lunar ? [] : config, rays.length / 3);
+  const scanner = drive.scanner(lidar, rays, soil ? terrainRay(config, heights, soil) : undefined);
+  const cloud = addCourse(scene, soil ? [] : config, rays.length / 3);
   window.addEventListener('pagehide', e => {
     if (!e.persisted) { scanner.dispose(); drive.dispose(); }
   });
@@ -277,21 +282,24 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     base.quaternion.set(q[4], q[5], q[6], q[3]);
     for (const [joint, adr] of qpos) joint.move(q[adr]);
     const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
-    scene.track(q[0], q[1], $('follow').checked, lunar ? q[2] - .92 : 0, euler.z);
+    scene.track(q[0], q[1], $('follow').checked, soil ? q[2] - .92 : 0, euler.z);
     cameraTick(data.time, force);
     $('clock').textContent = data.time.toFixed(2) + ' s';
     $('position').textContent = q[0].toFixed(3) + ' / ' + q[1].toFixed(3);
     $('heading').textContent = T.MathUtils.radToDeg(euler.z).toFixed(1) + '°';
     $('roll').textContent = T.MathUtils.radToDeg(euler.x).toFixed(1) + '°';
-    $('stats').textContent = 'X ' + q[0].toFixed(2) + ' m · Roll ' + $('roll').textContent +
-      (scene.lite ? ' · CPU view' : '');
+    $('body-pitch').textContent = T.MathUtils.radToDeg(-euler.y).toFixed(1) + '°';
+    const motion = field
+      ? Math.hypot(data.qvel[0],data.qvel[1]).toFixed(2)+' m/s · Pitch '+$('body-pitch').textContent
+      : 'X ' + q[0].toFixed(2) + ' m';
+    $('stats').textContent = motion + ' · Roll ' + $('roll').textContent + (scene.lite ? ' · CPU view' : '');
     $('articulation').textContent = T.MathUtils.radToDeg(q[rocker]).toFixed(1) + '° / ' +
       T.MathUtils.radToDeg(q[bogie]).toFixed(1) + '°';
     $('contacts').textContent = data.ncon;
     if (soil) {
       soil.flush();
       const {sinkage, rut, loaded} = soil.stats;
-      $('soil-stats').textContent = $('soil').value === 'scm'
+      $('soil-stats').textContent = $('soil').value !== 'rigid'
         ? 'Sinkage ' + Math.round(1000*sinkage) + ' mm · Deepest rut ' + Math.round(1000*rut) + ' mm'
         : 'Rigid surface · No wheel tracks';
       $('contacts').textContent = data.ncon + ' rigid · ' + loaded + ' on soil';
@@ -306,11 +314,12 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   $('restart').onclick = () => {
     atEdge = false;
     pause(true);
-    drive.reset(lunar && $('soil').value === 'scm');
+    drive.reset($('soil').value !== 'rigid', field ? start() : undefined);
     tilt();
     accumulator = 0;
     display(true);
-    $('home').click();
+    const angle = $('angle').value;
+    scene.home(field && ['tracks','map'].includes(angle) ? angle : 'iso');
   };
   if (soil) $('soil').onchange = () => $('restart').click();
   $('restart').click();
@@ -325,7 +334,7 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     display();
     // The coarse skyline beyond the active height field is visual context.
     // Pause at the perimeter. Reset returns the rover to its launch pad.
-    if (lunar && Math.max(Math.abs(data.qpos[0]), Math.abs(data.qpos[1])) > config.half - 2.5) {
+    if (soil && Math.max(Math.abs(data.qpos[0]), Math.abs(data.qpos[1])) > config.half - 2.5) {
       atEdge = true;
       pause();
     }

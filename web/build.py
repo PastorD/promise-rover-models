@@ -20,6 +20,7 @@ import numpy as np
 import trimesh
 import xacro.substitution_args
 
+import playground
 import terrain
 
 WEB = Path(__file__).resolve().parent
@@ -219,12 +220,22 @@ def physics():
             asset.remove(asset.find(f"mesh[@name='{name}']"))
             world.remove(world.find(f"geom[@name='{name}']"))
 
-    moon = terrain.generate(OUT)
     world.remove(world.find("geom[@name='ground']"))
-    ET.SubElement(asset, "hfield", name="regolith", nrow=str(moon["n"]), ncol=str(moon["n"]),
-                  size=numbers([moon["half"], moon["half"], moon["span"], 1]))
-    ET.SubElement(world, "geom", name="ground", type="hfield", hfield="regolith", group="4",
-                  pos=numbers([0, 0, moon["low"]]))
+
+    def surface(name, field):
+        data = ET.SubElement(asset, "hfield", name=name, nrow=str(field["n"]), ncol=str(field["n"]),
+                             size=numbers([field["half"], field["half"], field["span"], 1]))
+        ground = ET.SubElement(world, "geom", name="ground", type="hfield", hfield=name, group="4",
+                               pos=numbers([0, 0, field["low"]]))
+        return data, ground
+
+    field = playground.generate(OUT, radius, CENTERS)
+    data, ground = surface("playground", field)
+    tree.write(OUT / "playground.xml", encoding="utf-8")
+    asset.remove(data)
+    world.remove(ground)
+    moon = terrain.generate(OUT)
+    surface("regolith", moon)
     block = trimesh.creation.icosphere(subdivisions=1)
     block.vertices *= [1., .73, .78]
     block.vertices[:, 0] += .24 * block.vertices[:, 2]
@@ -235,7 +246,7 @@ def physics():
         ET.SubElement(world, "geom", name=name, type="mesh", mesh=name, pos=numbers([x, y, z]),
                       euler=numbers([0, 0, angle]))
     tree.write(OUT / "moon.xml", encoding="utf-8")
-    return dict(ramp=[ramp], bridge=bridge, moon=moon)
+    return dict(ramp=[ramp], bridge=bridge, moon=moon, playground=field)
 
 
 def dependencies():

@@ -7,7 +7,7 @@ import { frontLights, radiantIntensity } from './site/lamps.js';
 import { rockField } from './site/rocks.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
-import { createSoil, lunarSoil, subdivisions } from './site/soil.js';
+import { beachSand, createSoil, lunarSoil, subdivisions } from './site/soil.js';
 import { createDrive } from './site/drive.js';
 
 const asset = file => readFileSync(new URL('../.build-pages/' + file, import.meta.url));
@@ -311,6 +311,70 @@ assert(heading(scm.data.qpos)>1 && Math.hypot(...scm.data.qpos.slice(0,2))<.25);
 assert(soil.stats.rut>0);
 scm.dispose();
 console.log('SCM load, reloading, persistent wheel tracks, lidar, reset, rigid mode and pivot passed');
+
+function testPlayground(config) {
+  const {n, lanes, sections, run, deck} = config;
+  const bytes = asset('playground.bin');
+  const samples = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length/4);
+  assert.equal(samples.length, n*n);
+  const soil = createSoil(config,samples);
+  const drive = createDrive(mj,asset('playground.xml').toString(),samples,soil);
+  const ray = terrainRay(config,samples,soil);
+  const z = (x,y) => 4-ray([x,y,4],[0,0,-1],0,8);
+  const [bands,moguls,...ramps] = lanes;
+  const {toe,spawn} = sections[0];
+  assert.deepEqual(ramps.map(l => l.angle),[5,15,25]);
+  for (const lane of ramps) {
+    const slope = (z(toe+run-1,lane.y)-z(toe+1,lane.y))/(run-2);
+    assert(Math.abs(Math.atan(slope)*180/Math.PI-lane.angle)<1e-4);
+    assert(Math.abs(z(toe+run+deck/2,lane.y)-lane.height)<1e-6);
+    assert.equal(z(toe+2*run+deck+.1,lane.y),0);
+  }
+  assert.deepEqual(sections.map(s => s.wavelength.toFixed(2)),['0.53','1.19','2.79']);
+  for (const s of sections) {
+    for (const lane of [bands,moguls]) {
+      assert.equal(z(s.spawn-1.2,lane.y),0);
+      assert.equal(z(s.spawn+1.2,lane.y),0);
+      assert.equal(z(s.end+.1,lane.y),0);
+    }
+    for (let i=0; i<s.cycles; i++) {
+      const crest = s.toe+(i+.5)*s.wavelength;
+      for (const side of [-1,1]) assert(z(crest,bands.y+side*1.065)>.94*s.height);
+      const left = z(crest,moguls.y+1.065), right = z(crest,moguls.y-1.065);
+      assert(Math.abs(left-right)>.75*s.height,'Mogul rows must be out of phase');
+      assert(z(crest-.5*s.wavelength,bands.y)<.05*s.height);
+    }
+  }
+
+  // Check the two pressure laws under identical loads and on identical geometry.
+  drive.setPose(byAngle(0));
+  const y = bands.y+1.0625, ruts = [];
+  for (const properties of [beachSand,lunarSoil]) {
+    const start = {x:spawn,y:bands.y,properties};
+    drive.reset(true,start);
+    drive.data.qpos[2] = .879;
+    drive.step(0);
+    const {kc,kPhi,exponent,elastic} = properties;
+    const {sinkage,rut,loaded} = soil.stats;
+    assert.equal(loaded,6);
+    assert(Math.abs(rut-(sinkage-(kc/.34+kPhi)*sinkage**exponent/elastic))<1e-6);
+    drive.reset(true,start);
+    assert.equal(z(spawn,y),0);
+    for (let i=0; i<Math.round(6/drive.dt); i++) drive.step(.8);
+    assert(drive.data.qpos.every(Number.isFinite) && drive.data.qpos[0]>toe+1);
+    assert(z(spawn,y)<-.003 && z(spawn,bands.y)===0);
+    assert(z(toe+sections[0].wavelength/2,y)<sections[0].height-.003);
+    for (const dx of [-.3,.3]) assert(ray([spawn-dx,y,1],[dx,0,-1],0,2)>1.003);
+    ruts.push(z(spawn,y));
+  }
+  assert(Math.abs(ruts[0]-ruts[1])>.001);
+  drive.reset(true,{x:sections[2].spawn,y:moguls.y,properties:beachSand});
+  assert.equal(z(spawn,y),0);
+  assert(!soil.patches.some(Boolean));
+  drive.dispose();
+  console.log('Playground grades, wavelength, stagger, both SCM presets, ruts and lidar passed');
+}
+testPlayground(courses.playground);
 
 const sun = hour => sunPosition(moon.latitude, hour);
 assert(sun(6).east > .99 && sun(18).east < -.99);

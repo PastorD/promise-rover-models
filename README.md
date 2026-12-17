@@ -35,8 +35,11 @@ Pick a course in [MuJoCo](https://pastord.github.io/promise-rover-models/?view=m
 | [Ramp](https://pastord.github.io/promise-rover-models/?view=mujoco) | After 2 m, the left wheels climb a 46 cm ramp while the right wheels stay on flat ground. Watch body roll and the left rocker and bogie angles in **Live telemetry**. |
 | [Bridge](https://pastord.github.io/promise-rover-models/?view=mujoco&course=bridge) | Climb 56 cm, cross two parallel 4 m planks, descend and negotiate two staggered slopes. There is an open gap between the planks. |
 | [Moon](https://pastord.github.io/promise-rover-models/?view=mujoco&course=moon) | Drive among craters and rocks near Mons Mouton. Change **Local solar hour** to compare low-angle light and shadow. Reset at the edge of the 64 m square driving area. |
+| [Soil playground](https://pastord.github.io/promise-rover-models/?view=mujoco&course=playground) | Compare beach sand and lunar regolith on 5°, 15° and 25° ramps, smooth bands and staggered moguls. |
 
-Tap **Stereo L** to enlarge the left mast camera. **Head tilt** aims the camera and lidar together. The head starts 12° down on the two test courses and level on the Moon. Orbit and zoom operate the external camera independently.
+In **Soil playground**, start with **Beach sand** and select **Smooth bands**. Hold **W** to progress from short ripples to rover-length waves. For a direct comparison, select **Staggered moguls** at the same wavelength, then try **Lunar regolith** without changing gravity. **Course map** shows all five lanes. Use **Wheel tracks** to inspect the ruts. Changing the soil or starting point resets the run. [See dimensions and soil parameters](web/README.md#soil-playground).
+
+Tap **Stereo L** to enlarge the left mast camera. **Head tilt** aims the camera and lidar together. The head starts 12° down on the ramp, bridge and playground and level on the Moon. Orbit and zoom operate the external camera independently.
 
 On the Moon, **Lunar SCM** lets all six wheels compress the soil. Select **Wheel tracks** in the camera menu and drive or pivot to see the tread marks. The wheels respond to the ruts on later passes, and the lidar measures them. **Sinkage** shows current wheel penetration and **Deepest rut** shows the largest permanent depression, both in millimetres. **Reset** clears the tracks. Choosing **Rigid** restarts the course with its original surface. See the [soil model and Apollo reference parameters](web/README.md#deformable-wheel-tracks).
 
@@ -59,7 +62,7 @@ Manual input starts the simulation. Release all controls to brake and recenter t
 | Workflow | What runs in a static browser |
 |---|---|
 | Xacro / URDF | CI expands the Gazebo wrapper with its included URDF. The browser reads the resulting joint tree, limits, origins, axes, mimic rules and mesh references. Each build repacks the referenced Collada meshes. |
-| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The browser adds three courses and calculates lidar returns in WebAssembly and JavaScript. The Python demos below run locally. |
+| [MuJoCo WebAssembly](https://github.com/google-deepmind/mujoco/tree/main/wasm) | Live 4.0.0 physics from the repository MJCF, including contact, free base, actuator limits and rocker equality. Three.js draws the URDF visuals, so the web MJCF omits non-contact render meshes and the Python-filled lidar buffer. The browser adds four courses and calculates lidar returns in WebAssembly and JavaScript. The Python demos below run locally. |
 | [GLB](https://threejs.org/docs/pages/GLTFLoader.html) | Play, pause and scrub the exported Blender clip. This is animation playback. |
 | [3D printing](https://pastord.github.io/promise-rover-models/printing/) | Choose FDM clearances and colors, inspect the assembly, and download the FDM kit, resin STLs or ornament. |
 | [Gazebo](https://gazebosim.org/docs/latest/web_visualization/) | The web client needs a running simulator and WebSocket server. Use the Docker check below or the ROS launch instructions. |
@@ -112,7 +115,7 @@ Use Git LFS for the GLB, Blender and USD binaries (`git lfs install` and `git lf
 | Drill | TRIDENT is fixed in the stowed driving pose; deployment and drilling are not simulated |
 | Estimated mass | 900.55 kg total; editable, not an asserted PROMISE flight mass |
 | Dynamics | Estimated inertias, limits, damping, gains and friction; smooth-cylinder wheel contact |
-| Terrain | The base model uses rigid ground. The browser Moon course adds deformable soil and the separate Newton example uses particles. |
+| Terrain | The base model uses rigid ground. The browser Moon and Soil playground courses add deformable soil and the separate Newton example uses particles. |
 
 The published picture in the supplied Google link shows the drill deployed. The delivered driving configuration follows the stowed drill in NASA's interactive model. NASA's model is a visualization: its geometry is used as published, and no unprovided engineering dimensions are represented as measured flight values.
 
