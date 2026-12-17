@@ -35,9 +35,13 @@ Pick a course in [MuJoCo](https://pastord.github.io/promise-rover-models/?view=m
 | [Ramp](https://pastord.github.io/promise-rover-models/?view=mujoco) | After 2 m, the left wheels climb a 46 cm ramp while the right wheels stay on flat ground. Watch body roll and the left rocker and bogie angles in **Live telemetry**. |
 | [Bridge](https://pastord.github.io/promise-rover-models/?view=mujoco&course=bridge) | Climb 56 cm, cross two parallel 4 m planks, descend and negotiate two staggered slopes. There is an open gap between the planks. |
 | [Moon](https://pastord.github.io/promise-rover-models/?view=mujoco&course=moon) | Drive among craters and rocks near Mons Mouton. Change **Local solar hour** to compare low-angle light and shadow. Reset at the edge of the 64 m square driving area. |
-| [Soil playground](https://pastord.github.io/promise-rover-models/?view=mujoco&course=playground) | Compare beach sand and lunar regolith on 5°, 15° and 25° ramps, smooth bands and staggered moguls. |
+| [Soil playground](https://pastord.github.io/promise-rover-models/?view=mujoco&course=playground) | Compare beach sand, very loose sand and lunar regolith on 5°, 15° and 25° ramps, smooth bands, staggered moguls and a rock pile. |
 
 In **Soil playground**, start with **Beach sand** and select **Smooth bands**. Hold **W** to progress from short ripples to rover-length waves. For a direct comparison, select **Staggered moguls** at the same wavelength, then try **Lunar regolith** without changing gravity. **Course map** shows all five lanes. Use **Wheel tracks** to inspect the ruts. Changing the soil or starting point resets the run. [See dimensions and soil parameters](web/README.md#soil-playground).
+
+For bulldozing, choose **Very loose sand** with **Smooth bands** and **Wheel · 0.53 m**. Watch the wheels flatten the crests and push sand forward and out to the sides. Reverse over the same tracks to see the wheels interact with the displaced sand. Select **Rock pile** under **Start lane** to drive straight into loose stones in front of a fixed mound.
+
+In any MuJoCo course, turn on **Wheel forces** below **Run simulation**. Each arrow shows the net contact force on a wheel. Pause and orbit to inspect the directions and magnitudes in newtons. The first letter identifies the front, middle or rear axle and the second identifies the left or right side.
 
 Tap **Stereo L** to enlarge the left mast camera. **Head tilt** aims the camera and lidar together. The head starts 12° down on the ramp, bridge and playground and level on the Moon. Orbit and zoom operate the external camera independently.
 

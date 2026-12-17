@@ -28,8 +28,8 @@ function trace(z, n, u, v, height, x, y, dz, enter, limit, patches, cells=1) {
     const h = z[k], base = h - height;
     const tile = patches?.[Math.floor(j/cells)*((n-1)/cells)+Math.floor(i/cells)];
     if (tile) {
-      // Ruts only lower the surface. Skip the fine traversal high above it.
-      if (height+dz*(dz<0 ? exit : enter) <= Math.max(h,z[k+1],z[k+n],z[k+n+1])+1e-6) {
+      // Bulldozed soil can rise above the original height field.
+      if (height+dz*(dz<0 ? exit : enter) <= tile.top+1e-6) {
         const m = subdivisions/cells;
         const d = trace(tile, subdivisions+1, (u-i+i%cells)*m, (v-j+j%cells)*m,
                         height, x*m, y*m, dz, enter, exit);

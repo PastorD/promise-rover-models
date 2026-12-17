@@ -230,10 +230,26 @@ def physics():
         return data, ground
 
     field = playground.generate(OUT, radius, CENTERS)
-    data, ground = surface("playground", field)
+    asset_count, world_count = len(asset), len(world)
+    surface("playground", field)
+    for i, stone in enumerate(field["pile"]["stones"]):
+        name = f"cobble_{i}"
+        ET.SubElement(asset, "mesh", name=name, vertex=numbers(stone["vertices"]))
+        parent, pos = world, numbers(stone["position"])
+        r = stone["radius"]
+        if r:
+            parent = ET.SubElement(world, "body", name=name, pos=pos)
+            ET.SubElement(parent, "freejoint", name=name)
+            # Equivalent ellipsoid, 2300 kg/m³. The rover disables inertiafromgeom.
+            mass = 4/3*math.pi*r**3*.79*2300
+            inertia = mass*r*r/5
+            ET.SubElement(parent, "inertial", pos="0 0 0", mass=str(mass),
+                          diaginertia=numbers([inertia*(1+.79**2)]*2+[2*inertia]))
+            pos = "0 0 0"
+        ET.SubElement(parent, "geom", name=name, type="mesh", mesh=name, pos=pos)
     tree.write(OUT / "playground.xml", encoding="utf-8")
-    asset.remove(data)
-    world.remove(ground)
+    del asset[asset_count:]
+    del world[world_count:]
     moon = terrain.generate(OUT)
     surface("regolith", moon)
     block = trimesh.creation.icosphere(subdivisions=1)

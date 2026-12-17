@@ -193,7 +193,7 @@ export function viewport(course) {
     return triad;
   }
 
-  let prepareView = () => {}, snapshot, sensorDirty = false;
+  let prepareView = () => {}, overlay, snapshot, sensorDirty = false;
   function illuminate(solar) {
     scene.userData.sun = solar;
     scene.environmentIntensity = solar.fill ? .075 : 0;
@@ -284,6 +284,7 @@ export function viewport(course) {
     if (context) renderer.render(scene, camera);
     else renderer.render(scene, camera, grid, markers, origin);
     compass(camera);
+    overlay?.(camera);
     const placed = [];
     for (const {triad, label} of markers) {
       label.hidden = true;
@@ -327,5 +328,6 @@ export function viewport(course) {
     redraw();
   }
   return {show, frame, redraw, draw, track, home, stereo, illuminate, lite: !context,
+          onOverlay(fn) { overlay = fn; },
           onView(fn) { prepareView = fn; }};
 }

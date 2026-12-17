@@ -22,6 +22,8 @@ footer,.row,.source div,.tabs,.check,.legend,.legend label,#links label,.playbar
 #viewport {position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#394959,#1a232e 69%,#151d26)}
 #scene {display:block;position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
 #scene:active {cursor:grabbing}
+#force-overlay {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#force-values {display:grid;grid-template-columns:repeat(2,1fr);gap:5px;font:13px var(--mono);color:#79eadc}
 .source,.tools,#axis,#hint,#angle,#loading,.label {position:absolute}
 .source {top:24px;left:26px;line-height:1.6;text-shadow:0 1px 4px #10151b}
 .source div {gap:10px;font:14px var(--mono)}
@@ -178,7 +180,7 @@ article th {background:#202730}
 #wavelengths {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
 #wavelengths button {font-size:13px;padding:6px 2px}
 #wavelengths span {display:block;font:12px var(--mono);margin-top:3px}
-#soil-stats {color:#efbb82}
+#soil-stats,#soil-moved {color:#efbb82;font:12px/1.5 var(--mono)}
 #sun-controls .lighting {gap:6px 20px;flex-wrap:wrap;border-top:1px solid var(--line)}
 .lamp-spec {font-size:11px;padding-bottom:12px;line-height:1.5}
 #feed {
