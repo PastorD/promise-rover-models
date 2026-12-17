@@ -383,9 +383,12 @@ function failed(error) {
   $('loading').textContent = 'Could not display the rover. ' + error.message;
 }
 
+// Scripted runs can advance the same simulation clock between renders.
+// MuJoCo always integrates at the timestep specified by the model.
+export let step;
+
 async function start() {
   const scene = viewport(course);
-  let step;
   if (mode !== 'explore') {
     const file = mode === 'clip' ? 'glb/promise.glb' : 'mujoco/promise.xml';
     $('file').href = $('file').href.replace(/ros2\/promise_description\/urdf\/.+$/, file);

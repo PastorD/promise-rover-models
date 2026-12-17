@@ -381,6 +381,29 @@ def smoke(page, url, cpu):
         page.set_viewport_size({"width": 1280, "height": 800})
     locator("[data-course=playground]").click()
     ready()
+
+    def drive_past(x, seconds):
+        if cpu:
+            locator("#run").click()
+            page.wait_for_function("x => parseFloat(document.querySelector('#position').textContent) > x",
+                                   arg=x, timeout=90000)
+            locator("#run").click()
+        else:
+            # SwiftShader can take several seconds per terrain frame on CI.
+            # Integrate the full run in the loaded app and render its final
+            # state. Keep the real-time animation loop covered in Canvas.
+            page.evaluate("""async seconds => {
+                const {step} = await import(document.querySelector('script[type=module][src]').src);
+                const run = document.querySelector('#run');
+                run.click();
+                step(seconds);
+                run.click();
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            }""", seconds)
+            assert abs(float(locator("#clock").text_content().split()[0]) - seconds) < .01
+        assert float(locator("#position").text_content().split()[0]) > x
+        expect(locator("#run")).to_have_text("Run simulation")
+
     expect(locator("#sun-controls")).to_be_hidden()
     expect(locator("#soil")).to_have_value("sand")
     expect(locator("#lane")).to_have_value("bands")
@@ -396,9 +419,7 @@ def smoke(page, url, cpu):
     locator("#wavelengths button").last.click()
     expect(locator("#profile")).to_contain_text("25 cm")
     expect(locator("#position")).to_have_text("3.711 / 11.500")
-    locator("#run").click()
-    page.wait_for_function("parseFloat(document.querySelector('#position').textContent) > 5", timeout=60000)
-    locator("#run").click()
+    drive_past(5, 4)
     expect(locator("#soil-stats")).not_to_contain_text("Deepest rut 0 mm")
     locator("#angle").select_option("tracks")
     page.screenshot(path=results / (prefix + "playground-tracks.png"))
@@ -408,9 +429,7 @@ def smoke(page, url, cpu):
     locator("#wavelengths button").first.click()
     expect(locator("#soil-moved")).to_have_text("Sand moved · 0.0 L")
     locator("#wheel-forces").check()
-    locator("#run").click()
-    page.wait_for_function("parseFloat(document.querySelector('#position').textContent) > -10.4", timeout=90000)
-    locator("#run").click()
+    drive_past(-10.4, 6)
     expect(locator("#soil-moved")).not_to_have_text("Sand moved · 0.0 L")
     expect(locator("#force-values")).to_contain_text(" N")
     page.screenshot(path=results / (prefix + "loose-sand.png"))
@@ -420,9 +439,7 @@ def smoke(page, url, cpu):
     expect(locator("#soil-moved")).to_have_text("Sand moved · 0.0 L")
     expect(locator("#wave-start")).to_be_hidden()
     expect(locator("#profile")).to_contain_text("embedded rock pile")
-    locator("#run").click()
-    page.wait_for_function("parseFloat(document.querySelector('#position').textContent) > 7.4", timeout=90000)
-    locator("#run").click()
+    drive_past(7.4, 5)
     page.screenshot(path=results / (prefix + "rock-pile.png"))
     locator("#wheel-forces").uncheck()
     locator("#gravity").select_option("9.81")
