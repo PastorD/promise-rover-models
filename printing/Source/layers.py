@@ -1,7 +1,6 @@
 """Sample layers at 0.16 mm to find disconnected starts and possible bridges."""
 
 from shapely.geometry import Polygon
-from shapely.ops import unary_union
 
 
 def cross_section(p, z):
@@ -19,8 +18,8 @@ def cross_section(p, z):
         )
     if not positive:
         return Polygon()
-    return (
-        unary_union(positive).difference(unary_union(negative))
-        if negative
-        else unary_union(positive)
-    )
+    # Rings can be nested three deep, for example the equalizer support
+    # standing on the floor of the hollow tub. Use even/odd fill.
+    from functools import reduce
+
+    return reduce(lambda a, b: a.symmetric_difference(b), positive + negative)

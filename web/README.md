@@ -120,7 +120,7 @@ If WebGL 2 is unavailable, the explorer, simulator and wheel clip use Canvas 2D 
 
 ## 3D printing
 
-`web/build.py` runs the [print guide builder](../printing/README.md) in `.build-pages/printing/`. It verifies the plate contents, exports four resin STLs and builds the offline FDM kit. The print guide uses the shared navigation and loads its own viewer only when opened. The HTML guide inside the kit works without a server.
+`web/build.py` runs the [print guide builder](../printing/README.md) in `.build-pages/printing/`. It verifies the 37 FDM plates and five assembly inventories, exports four resin STLs and packages the manuals, selector and viewer for offline use. The print guide uses the shared navigation and loads its own viewer only when opened. The HTML guide inside the kit works without a server.
 
 `web/test_site.py` serves the build under the repository path. It tests the shared tabs, the print selector, the 3D view and fallback, and the downloadable files. Run `python3 printing/build.py` for the independent print guide and downloads in `.build-printing/`.
 
@@ -128,7 +128,7 @@ If WebGL 2 is unavailable, the explorer, simulator and wheel clip use Canvas 2D 
 
 Set **Settings → Pages → Source** to **GitHub Actions**. The [Pages workflow](../.github/workflows/pages.yml) publishes one site for all five tabs. The protected `github-pages` environment handles deployments from `main` and `feature/rover-explorer-ci`. Both target the same URL. Only the deploy job needs Pages and identity-token write access.
 
-Pushes to `feature/3d-printing` and pull requests build and test the site without deploying. Download **PROMISE-explorer** from the workflow run for the complete preview, including the `printing/` folder. Extract it and serve the folder containing the top-level `index.html` over HTTP.
+Pushes to `feature/3d-printing`, `feature/print-levels` and pull requests build and test the site without deploying. Download **PROMISE-explorer** from the workflow run for the complete preview, including the `printing/` folder. Extract it and serve the folder containing the top-level `index.html` over HTTP.
 
 ## Attribution
 

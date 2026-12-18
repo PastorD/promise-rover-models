@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="assets/guide.css" />
     <!-- site-styles -->
     <script src="assets/parts.js" defer></script>
+    <script src="assets/extra.js" defer></script>
+    <script src="assets/builds.js" defer></script>
     <script src="assets/viewer.js" defer></script>
   </head>
   <body id="top">
@@ -46,7 +48,7 @@
       <header>
         <div class="k">Lunar rover &nbsp; / &nbsp; Print guide</div>
         <h1>Build the PROMISE rover</h1>
-        <p>Choose a moving filament model or a compact resin display piece.</p>
+        <p>Pick a filament build, print a detailed resin model or make a tree ornament.</p>
       </header>
       <div class="cols choices">
         <figure>
@@ -54,7 +56,7 @@
             <img src="assets/rover.jpg" alt="Steerable rover with the four corner wheels turned for a pivot" />
             <b>1:12 &nbsp; Filament <span>↓</span></b>
           </a>
-          <figcaption>Six rolling wheels, a turning mast and a folding drill. Choose straight or steerable corners.</figcaption>
+          <figcaption>Five builds from a one-piece display to a working rocker-bogie suspension and sliding drill.</figcaption>
         </figure>
         <figure>
           <a href="#resin">
@@ -71,7 +73,50 @@
       <!-- fdm-start -->
       <section id="fdm">
         <div class="k">01 &nbsp; / &nbsp; 1:12 FDM &nbsp; / &nbsp; Centauri Carbon</div>
-        <h2>Choose a clearance</h2>
+        <h2>Choose a build</h2>
+        <p>Select a name to see its print list, or open the illustrated manual for that build.</p>
+        <div class="scroll comparison">
+          <table aria-label="Five FDM builds">
+            <thead><tr><th>Build</th><th>Pieces</th><th>Joints</th><th>Colors</th><th>Motion</th><th>Manual</th></tr></thead>
+            <tbody>
+              <tr data-model="display">
+                <th scope="row"><a href="#colors" data-pick="display">One piece</a></th>
+                <td>1</td><td>0</td><td>1</td>
+                <td>Fixed wheels, mast and drill. Uniform scaling changes no joint clearances.</td>
+                <td><a id="pdf-display" href="FDM/Manuals/PROMISE-One-piece.pdf" download="PROMISE-One-piece.pdf">3 steps · PDF</a></td>
+              </tr>
+              <tr data-model="roll">
+                <th scope="row"><a href="#colors" data-pick="roll">Rolling</a></th>
+                <td>9</td><td>6</td><td>3</td>
+                <td>Six rolling wheels on a fixed chassis. The mast and drill are fused.</td>
+                <td><a id="pdf-roll" href="FDM/Manuals/PROMISE-Rolling.pdf" download="PROMISE-Rolling.pdf">6 steps · PDF</a></td>
+              </tr>
+              <tr data-model="straight">
+                <th scope="row"><a href="#colors" data-pick="straight">Straight</a></th>
+                <td>19</td><td>9</td><td>4</td>
+                <td>Six wheels roll. Turn the mast, raise the drill and spin the auger.</td>
+                <td><a id="pdf-straight" href="FDM/Manuals/PROMISE-Straight.pdf" download="PROMISE-Straight.pdf">14 steps · PDF</a></td>
+              </tr>
+              <tr data-model="steer">
+                <th scope="row"><a href="#colors" data-pick="steer">Steering</a></th>
+                <td>27</td><td>13</td><td>4</td>
+                <td>Four corners steer independently. The two middle wheels stay straight.</td>
+                <td><a id="pdf-steer" href="FDM/Manuals/PROMISE-Steering.pdf" download="PROMISE-Steering.pdf">20 steps · PDF</a></td>
+              </tr>
+              <tr data-model="terrain">
+                <th scope="row"><a href="#colors" data-pick="terrain">Rocker-bogie</a></th>
+                <td>34</td><td>19</td><td>4</td>
+                <td>Coupled rockers, two bogies, four steering corners and a sliding drill.</td>
+                <td><a id="pdf-terrain" href="FDM/Manuals/PROMISE-Rocker-bogie.pdf" download="PROMISE-Rocker-bogie.pdf">30 steps · PDF</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>A captive print counts as one piece. Joints count each rotation or slide, including the linked
+        rockers and the center equalizer. Colors follow the suggested filament scheme.</p>
+        <p class="note"><b>One piece</b> · Skip the fit plate. Print upright with build-plate supports.
+          At 100%, 50% and 25% the scales are 1:12, 1:24 and 1:48. The four moving builds stay at 100%.</p>
+        <h3>Test the moving joints</h3>
         <p>Print one test plate, then select a gap for each moving joint. The number on a sample
           is the clearance on <strong>one side</strong> of the shaft, in millimeters.</p>
         <div class="actions">
@@ -81,9 +126,9 @@
         </div>
         <div class="two">
           <figure>
-            <img src="assets/tests.jpg" alt="Five columns of test joints, fixed gauges above them and the three-hole bar at the back" />
+            <img src="assets/tests.jpg" alt="Five columns of test joints, fixed gauges above them with an axle bar and slide samples behind them" />
             <div class="scale"><b>0.10</b><b>0.20</b><b>0.30</b><b>0.40</b><b>0.50</b></div>
-            <figcaption>Front of the bed · Gaps in mm. The plate occupies 211.52 × 219.20 mm.
+            <figcaption>Front of the bed · Gaps in mm. The plate occupies 211.52 × 229.45 mm.
               Colors here identify the parts. One filament is enough for the test.</figcaption>
           </figure>
           <div>
@@ -95,13 +140,14 @@
               <li><strong>Auger · 10</strong> Hold the tab and turn the shaft.</li>
               <li><strong>Fixed joints</strong> Try the square key through the round block and into the blind socket. Use the other three pieces for the hub and swivel rows.</li>
               <li><strong>Axle gauge</strong> Save the long bar for assembly.</li>
+              <li><strong>Slide · 24 and 25</strong> Try each back-row pair. Slide the channel along its matching rail. Pick a free fit with little side play.</li>
             </ol>
             <div class="note"><b>Try 0.30 mm first.</b> Let the parts cool, then choose the smallest gap that turns smoothly for a full revolution. The 0.10 mm joints can fuse. Avoid forcing them.</div>
           </div>
         </div>
         <h3>Keep the test and final print settings alike</h3>
         <p>Use the same filament, cooling and seam settings. A hitch once per turn can come from a raised seam or a slightly oval bearing. Inspect the seam in preview and feel for a ridge. Move up one column if the joint still catches.</p>
-        <p><strong>Starting profile</strong> · 256 × 256 mm bed, 100% scale, 0.4 mm nozzle,
+        <p><strong>Moving kits and test plate</strong> · 256 × 256 mm bed, 100% scale, 0.4 mm nozzle,
           0.20 mm first layer, 0.16 mm layers, four walls, five top and bottom layers and 15–18% infill.
           Keep the saved orientation. Turn off supports, rafts, internal brims and gap-closing repairs.
           Keep nested shells together. Look for an empty ring around each spindle in preview.</p>
@@ -109,22 +155,13 @@
       <section id="colors">
         <div class="k">02 &nbsp; / &nbsp; Print list</div>
         <h2>Print by color</h2>
-        <div class="cols choices">
-          <figure>
-            <img src="assets/rover.jpg" loading="lazy" alt="Steerable chassis with offset corner carriers" />
-            <figcaption><strong>Four-wheel steering · 27 units</strong><br />Four independent swivels and two fixed center axles.</figcaption>
-          </figure>
-          <figure>
-            <img src="assets/fixed.jpg" loading="lazy" alt="Straight chassis with the posts built into the side frames" />
-            <figcaption><strong>Straight · 19 units</strong><br />All six posts are built into the side frames.</figcaption>
-          </figure>
-        </div>
-        <p>Both rovers measure 268 × 204.4 × 169.2 mm with the wheels straight and the drill stowed.
-          Choose one frame. Use <strong>Common</strong> for fixed parts and one numbered folder for each moving joint.</p>
         <div class="bar choicesBar">
-          <label>Frame <select id="frame">
-            <option value="steer">Four-wheel steering</option>
-            <option value="straight">Straight</option>
+          <label>Build <select id="frame">
+              <option value="display">One piece</option>
+              <option value="roll">Rolling</option>
+              <option value="straight">Straight</option>
+              <option value="steer" selected>Steering</option>
+              <option value="terrain">Rocker-bogie</option>
           </select></label>
           <label>Running gap <select id="gap">
             <option>0.10</option><option>0.20</option><option selected>0.30</option>
@@ -132,69 +169,39 @@
           </select> mm</label>
           <a href="#view">View assembly ↓</a>
         </div>
+        <div class="buildPreview">
+          <img src="assets/steer.jpg" alt="" id="pickPhoto" />
+          <div aria-live="polite">
+            <h3 id="pickName">Steering</h3>
+            <p id="description"></p>
+            <p id="guidance"></p>
+            <a class="manualLink" href="#build">Illustrated manual ↓</a>
+          </div>
+        </div>
+        <p>Print each row once. The plates include the stated quantities. For a single replacement use its numbered STL.
+        The color scheme uses white body panels, silver gray hardware, orange accents and <b>matte black wheels</b>. The one-piece model uses one color of your choice.</p>
         <div class="printList">
           <table>
             <thead><tr><th>Filament</th><th>Folder / Print file</th><th>Contents</th></tr></thead>
-            <tbody>
-              <tr>
-                <td><i class="swatch white"></i>White</td>
-                <td><small>Common/</small><a download="White.3mf" href="FDM/Common/White.3mf">White.3mf</a></td>
-                <td>01 chassis, 07 camera</td>
-              </tr>
-              <tr>
-                <td><i class="swatch orange"></i>Orange</td>
-                <td><small>Common/</small><a download="Orange.3mf" href="FDM/Common/Orange.3mf">Orange.3mf</a></td>
-                <td>Four 04 keys, 08 drill seat</td>
-              </tr>
-              <tr data-style="steer">
-                <td><i class="swatch silver"></i>Silver gray</td>
-                <td><small>Common/</small><a download="Gray-steering.3mf" href="FDM/Common/Gray-steering.3mf">Gray-steering.3mf</a></td>
-                <td>02 power pod, left and right 03 steering frames, four 12 carriers</td>
-              </tr>
-              <tr data-style="straight" hidden>
-                <td><i class="swatch silver"></i>Silver gray</td>
-                <td><small>Common/</small><a download="Gray-straight.3mf" href="FDM/Common/Gray-straight.3mf">Gray-straight.3mf</a></td>
-                <td>02 power pod, left and right 03 straight frames</td>
-              </tr>
-              <tr>
-                <td><i class="swatch black"></i>Matte black</td>
-                <td><small>0.30mm/</small><a download="05-Matte-black.3mf" href="FDM/0.30mm/05-Matte-black.3mf">05-Matte-black.3mf</a></td>
-                <td>Six 05 wheels, including hub inserts</td>
-              </tr>
-              <tr>
-                <td><i class="swatch silver"></i>Silver gray</td>
-                <td><small>0.30mm/</small><a download="06-09-Gray.3mf" href="FDM/0.30mm/06-09-Gray.3mf">06-09-Gray.3mf</a></td>
-                <td>06 mast and 09 rail</td>
-              </tr>
-              <tr>
-                <td><i class="swatch orange"></i>Orange</td>
-                <td><small>0.30mm/</small><a download="10-Auger.stl" href="FDM/0.30mm/10-Auger.stl">10-Auger.stl</a></td>
-                <td>One 10 auger</td>
-              </tr>
-              <tr data-style="steer">
-                <td><i class="swatch silver"></i>Silver gray</td>
-                <td><small>0.30mm/</small><a download="11-Gray.3mf" href="FDM/0.30mm/11-Gray.3mf">11-Gray.3mf</a></td>
-                <td>Four 11 swivels</td>
-              </tr>
-            </tbody>
+            <tbody id="files"></tbody>
           </table>
         </div>
-        <p>Print each listed file once. Each 3MF includes the quantities shown. To mix gaps, select the matching
-          number before downloading each file. If the mast and rail need different gaps, use their separate STLs
-          from the corresponding folders in the kit. Keep each <strong>matte black wheel</strong> and its insert together.
-          Keep paint off the bearings.</p>
+        <noscript>Open one of the five PDF manuals above for your print list and assembly drawings.</noscript>
       </section>
       <section id="view">
         <div class="k">03 &nbsp; / &nbsp; Interactive assembly</div>
         <h2>See where each part goes</h2>
         <p>Drag to orbit, pick a part number to highlight it and use <strong>Explode / join</strong> to inspect the joints.
-          The viewer shows the 0.30 mm geometry. Frame selection also updates the print list.</p>
+          The viewer shows the 0.30 mm geometry. Build selection also updates the print list.</p>
       <div id="viewer">
         <div id="canvasWrap" hidden>
           <div class="bar" id="preset">
             <select id="viewFrame" aria-label="Frame style in the viewer">
-              <option value="steer">Steerable</option>
-              <option value="straight">Fixed axles</option>
+              <option value="display">One piece</option>
+              <option value="roll">Rolling</option>
+              <option value="straight">Straight</option>
+              <option value="steer" selected>Steering</option>
+              <option value="terrain">Rocker-bogie</option>
             </select>
             <button data-pose="straight">Straight</button><button data-pose="left">Left turn</button>
             <button data-pose="right">Right turn</button><button data-pose="pivot">Pivot stance</button>
@@ -228,18 +235,6 @@
             ><button id="minus" aria-label="Zoom out">−</button>
             <select id="part" aria-label="Highlight a part">
               <option value="">Highlight a part</option>
-              <option value="01">01 · Chassis</option>
-              <option value="02">02 · Power pod</option>
-              <option value="03">03 · Side frames</option>
-              <option value="04">04 · Keys</option>
-              <option value="05">05 · Wheels</option>
-              <option value="06">06 · Mast</option>
-              <option value="07">07 · Camera</option>
-              <option value="08">08 · Drill seat</option>
-              <option value="09">09 · Rail</option>
-              <option value="10">10 · Auger</option>
-              <option value="11">11 · Steering pivots</option>
-              <option value="12">12 · Carriers</option>
             </select>
           </div>
           <div class="sliders">
@@ -257,6 +252,16 @@
               ><input type="range" id="spin" value="0" max="360"
             /></label>
           </div>
+          <div id="mechanism" hidden>
+            <div class="sliders">
+              <label>Rockers <output id="rockOut"></output><input id="rock" type="range" min="-7" max="7" value="0" /></label>
+              <label>Left bogie <output id="bogieLOut"></output><input id="bogieL" type="range" min="-12" max="12" value="0" /></label>
+              <label>Right bogie <output id="bogieROut"></output><input id="bogieR" type="range" min="-12" max="12" value="0" /></label>
+              <label>Drill feed <output id="feedOut"></output><input id="feed" type="range" min="0" max="70.1" step="0.1" value="0" /></label>
+            </div>
+            <p>Raise to 90° to enable drill feed. The pin appears at both stops. On the model, support the carriage,
+              pull the pin and slide by hand. Retract and pin before folding or rolling.</p>
+          </div>
         </div>
 
         <figure id="fallback">
@@ -267,7 +272,11 @@
       </section>
       <section id="build">
         <div class="k">04 &nbsp; / &nbsp; Assembly</div>
-        <h2>Align the axles before gluing</h2>
+        <h2 id="stepsTitle">Assembly order</h2>
+        <div class="actions"><a class="action manualLink" href="#fdm">Illustrated manual</a><a href="#colors">Back to the print list ↑</a></div>
+        <ol id="steps"></ol>
+        <div id="alignment">
+        <h3>Align the axles before gluing</h3>
         <div class="two">
           <figure>
             <img src="assets/exploded.jpg" loading="lazy" alt="Swivel, diamond peg, carrier and wheel separated in assembly order" />
@@ -287,16 +296,8 @@
           <img src="assets/bar.jpg" loading="lazy" alt="Arrow bar covering the three bare hex posts of one side frame" />
           <figcaption><strong>Arrow toward the front</strong> · All three post shoulders must touch the same face of the bar. Flip the gauge for the opposite side.</figcaption>
         </figure>
-        <h3>Assembly order</h3>
-        <ol class="steps">
-          <li><strong>Body</strong> · Dry-fit all joints. The two square light arrays mark the front. Left and right are as seen from behind. Seat the 02 pod at the rear with its ribs sloping up toward the back. Bond its two tabs.</li>
-          <li><strong>Frames</strong> · Point the higher key hole of each 03 frame toward the front. Axles face out. For steering, push each 11 tongue in until the shoulder touches the frame and the flat top bears against the roof of the socket. The circular cap faces up. Slide a 12 carrier onto each downward diamond peg. Seat the broad face of the carrier against the circular bearing surface. The post points out and the long leg is inboard. Straight frames already have three axles.</li>
-          <li><strong>Alignment</strong> · Before mounting wheels, slide the arrow bar over the three bare posts with its arrow toward the front. Flip it over for the opposite side. All shoulders should meet the same flat face of the bar without forcing it. Check the fit, then remove the bar. If the middle post sits low, check for a tilted tongue or a carrier that rocks on a burr.</li>
-          <li><strong>Keys</strong> · Bond the rectangular tongues and fixed diamond flats sparingly. Hold the alignment while curing. Keep glue off the sliding circular land, the bearing gap and the gauge. Mount the frames with two 04 keys per side, pressing the heads flat. Keep the chassis level.</li>
-          <li><strong>Wheels</strong> · Slide each 05 wheel onto its post from the bed side, deep rim outward. Press on the hex insert until it meets the shoulder. Use a tiny dot of compatible gel adhesive on a hex flat only. Verify all six wheels touch a flat surface and turn freely.</li>
-          <li><strong>Mast</strong> · Bond the 07 camera to the 06 square peg with the lenses forward. Bond only the stationary outer edge of the foot into the deck. Keep the spindle clear.</li>
-          <li><strong>Drill</strong> · Slide the 09 rail onto 08. The seat post points away from the mast. Seat the rectangular foot in the front deck slot and rest the arm on the rear stops. Check the swing, then bond only the fixed insert and the seat base. Attach the stationary ring of 10 over the round relief on the front of the rail. Let adhesive cure, then check both motions.</li>
-        </ol>
+        </div>
+        <details id="fixedJoints"><summary>Fixed joint dimensions</summary>
         <h3>Fixed joints in millimeters</h3>
         <p>The five folders vary the running gaps. The peg dimensions below apply to all five.
           Clearance is per face when centered. Blind holes leave a little space at the end so the shoulder can seat.</p>
@@ -305,13 +306,16 @@
             <thead><tr><th>Joint</th><th>Peg → socket</th><th>Per face</th><th>Engagement</th></tr></thead>
             <tbody>
               <tr><td>04 key through 03 and into 01</td><td>6.16 → 6.44 / 6.46</td><td>0.14 / 0.15</td><td>11.20 through frame plus 9.70 into chassis. 0.30 left in blind recess.</td></tr>
-              <tr><td>11 tongue into 03</td><td>9.20 × 8.20 → 9.48 × 8.48</td><td>0.14 centered</td><td>10.40 through. Seat against the roof.</td></tr>
+              <tr><td>11 tongue into 03, 21 or 22</td><td>9.20 × 8.20 → 9.48 × 8.48</td><td>0.14 centered</td><td>10.40 through. Seat against the roof.</td></tr>
               <tr><td>11 diamond into 12</td><td>7.02 → 7.30 across flats</td><td>0.14</td><td>8.20 through</td></tr>
               <tr><td>Wheel and drill hex</td><td>7.10 → 7.40 across flats</td><td>0.15</td><td>12.40 through</td></tr>
               <tr><td>06 peg into 07</td><td>6.14 → 6.42</td><td>0.14</td><td>4.60 in a 4.87 blind socket</td></tr>
+              <tr><td>21 square into 18</td><td>7.04 → 7.34</td><td>0.15</td><td>Bond only inside the crank square.</td></tr>
+              <tr><td>23 square into 22</td><td>6.38 → 6.68</td><td>0.15</td><td>Keep the round shaft and cap dry.</td></tr>
             </tbody>
           </table>
         </div>
+        </details>
       </section>
       <!-- fdm-end -->
       <div class="actions">
@@ -488,16 +492,15 @@
                 <td>FDM geometry</td>
                 <td>
 
-                  All 35 STLs have closed shells. The 20 plates open in lib3mf without warnings.
-                  The layer scan at 0.16 mm after a 0.20 mm first layer found no floating starts.
+                  All 76 STLs have closed shells. The 37 FDM plates open in lib3mf without warnings.
+                  The moving kits passed a floating-start scan at 0.16 mm after a 0.20 mm first layer. The one-piece display was sliced with supports at three sizes.
                   Inspect bridges above sockets and the clearances around moving parts in the slicer.
                 </td>
               </tr>
               <tr>
                 <td>Motion and alignment</td>
                 <td>
-                  The digital assembly clears six steering poses and the straight arrangement at each
-                  gap. The six wheels touch a common plane with tire centers 88.40 mm either side of
+                  The digital assembly clears six steering poses and the straight arrangement at each gap. Checks include linkage insertion, opposite rocker travel, both bogies and 70.1 mm of drill feed on level ground. The six wheels touch a common plane with tire centers 88.40 mm either side of
                   the centerline. The samples check how your printer reproduces these dimensions.
                 </td>
               </tr>

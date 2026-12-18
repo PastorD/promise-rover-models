@@ -12,7 +12,19 @@ Four turret cameras and a CAD-derived Ouster OS1 Rev 8 lidar are included in eve
 
 **[Open the 3D printing guide](https://pastord.github.io/promise-rover-models/printing/)** · [Print the fit plate](printing/FDM/00-Fit-tests.3mf) · [Color and assembly guide](printing/FDM/README.md) · [3D viewer and offline downloads](printing/README.md)
 
-The [1:12 FDM rover](printing/FDM/) has six rolling wheels, a rotating mast and a folding drill with a spinning auger. Choose straight or steerable corner wheels. Print the numbered samples to select a running clearance from 0.10 to 0.50 mm per side. Use the [common parts](printing/FDM/Common/) and the matching clearance folder for each joint. The alignment bar checks all three axles before you mount the matte black wheels.
+Choose a **1:12 FDM** build. Follow its illustrated manual for a plate list, placement arrows and checks at each step. Open the **3D printing** tab to try the mechanisms.
+
+| Build | Pieces | Joints | Colors | What moves | Illustrated manual |
+| --- | ---: | ---: | ---: | --- | --- |
+| **One piece** | 1 | 0 | 1 | Fixed body, wheels, mast and drill | [3 steps · PDF](printing/FDM/Manuals/PROMISE-One-piece.pdf) |
+| **Rolling** | 9 | 6 | 3 | Six wheels roll. Everything else is fixed. | [6 steps · PDF](printing/FDM/Manuals/PROMISE-Rolling.pdf) |
+| **Straight** | 19 | 9 | 4 | Six wheels roll, mast turns, drill folds and auger spins | [14 steps · PDF](printing/FDM/Manuals/PROMISE-Straight.pdf) |
+| **Steering** | 27 | 13 | 4 | Straight motions plus four steering pivots | [20 steps · PDF](printing/FDM/Manuals/PROMISE-Steering.pdf) |
+| **Rocker-bogie** | 34 | 19 | 4 | Steering motions plus linked rockers, two bogies, a balance beam and a sliding drill | [30 steps · PDF](printing/FDM/Manuals/PROMISE-Rocker-bogie.pdf) |
+
+Count one piece per printed unit, including a captive wheel with its hub. Count each rotating pivot or slide as one joint. Colors are suggested filament colors. The test plate, temporary gauge and supports are excluded.
+
+The [one-piece model](printing/FDM/Common/Display.3mf) scales uniformly and needs supports from the bed. Keep the four moving builds at 100%. Try 0.30 mm per side first, then use the [test plate](printing/FDM/00-Fit-tests.3mf) to pick a running fit. All four use the same six matte black wheels.
 
 The [1:30 resin model](printing/Resin/) prints in one piece on a Phrozen Sonic Mini 8K. A [flat tree ornament](printing/Ornament/) is also available.
 
@@ -84,7 +96,7 @@ docker run --rm --shm-size=1g -v "$PWD:/repo:ro" -v "$PWD/.build-gazebo:/results
   ros:jazzy-ros-base bash /repo/ci/gazebo.sh
 ```
 
-[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests the presets, steering, ramp contacts and lidar in WebAssembly and exercises the site in headless Chrome. The same build verifies the print files and places the guide under `printing/`. Both feature branches and pull requests get a downloadable **PROMISE-explorer** preview. Pushes to `feature/3d-printing` only build and test the preview. Pushes to `main` and `feature/rover-explorer-ci` request publication through the protected `github-pages` environment. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
+[The Pages workflow](.github/workflows/pages.yml) builds from the checked-out commit and tests the presets, steering, ramp contacts and lidar in WebAssembly and exercises the site in headless Chrome. The same build verifies the print files and places the guide under `printing/`. Configured feature branches and pull requests get a downloadable **PROMISE-explorer** preview. Pushes to `feature/3d-printing` and `feature/print-levels` only build and test the preview. Pushes to `main` and `feature/rover-explorer-ci` request publication through the protected `github-pages` environment. After deployment, open explorer tabs check for updates once a minute. See [web/README.md](web/README.md) for local builds, publishing and third-party licenses.
 
 ## Files
 
