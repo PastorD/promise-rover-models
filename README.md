@@ -57,6 +57,8 @@ In any MuJoCo course, turn on **Wheel forces** below **Run simulation**. Each ar
 
 Tap **Stereo L** to enlarge the left mast camera. **Head tilt** aims the camera and lidar together. The head starts 12° down on the ramp, bridge and playground and level on the Moon. Orbit and zoom operate the external camera independently.
 
+In **Explorer** or any **MuJoCo** course, enable **Stereo frustums** to see the left mast camera in cyan and the right in orange. The overlay starts off. **Frustum depth** sets the distance along each optical axis from 0.25 to 20 m. Start at 0.75 m to inspect the lenses, or choose 7 m and tap **Fit view** to see where the lower edges meet the ground. Bold lines trace the surface. Try changing the head tilt to bring the footprint closer to the rover.
+
 On the Moon, **Lunar SCM** lets all six wheels compress the soil. Select **Wheel tracks** in the camera menu and drive or pivot to see the tread marks. The wheels respond to the ruts on later passes, and the lidar measures them. **Sinkage** shows current wheel penetration and **Deepest rut** shows the largest permanent depression, both in millimetres. **Reset** clears the tracks. Choosing **Rigid** restarts the course with its original surface. See the [soil model and Apollo reference parameters](web/README.md#deformable-wheel-tracks).
 
 On the Moon, **Fill light** and **Front lights** start on and work independently. Set **Local solar hour** to 00:00, turn off **Fill light** and tilt the head 15° down to see the two steady blue beams in **Stereo L**. The lamps follow the chassis and use [VIPER HazLight specifications](https://www.hou.usra.edu/meetings/lpsc2022/pdf/2466.pdf#page=2) of 457 nm, up to 32 W of optical power each and a 100° field.

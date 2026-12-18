@@ -103,6 +103,9 @@ def smoke(page, url, cpu):
         expect(locator("#loading")).to_be_hidden(timeout=60000)
         assert not errors, errors
         assert ("CPU view" in locator("#stats").inner_text()) == cpu
+        expect(locator("#frustums")).not_to_be_checked()
+        expect(locator("#frustum-settings")).to_be_hidden()
+        expect(locator("#frustum-overlay")).to_be_hidden()
         if cpu:
             # Opaque pixels belong to the rover. A blank canvas with a translucent
             # shadow or grid alone must not pass, even if the controls all work.
@@ -114,6 +117,33 @@ def smoke(page, url, cpu):
                 return count > 10000;
             }""", timeout=10000)
 
+    def show_frustums():
+        locator("#frustums").check()
+        expect(locator("#frustum-value")).to_have_text("0.75 m")
+        expect(locator("#frustum-overlay")).to_be_visible()
+        # Both lenses have to draw visible lines on the external view.
+        page.wait_for_function("""() => {
+            const c = document.querySelector('#frustum-overlay');
+            const p = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            let left = 0, right = 0;
+            for (let i=0; i<p.length; i+=4) {
+                if (p[i+3]<180) continue;
+                if (p[i]<130 && p[i+2]>210) left++;
+                if (p[i]>210 && p[i+2]<130) right++;
+            }
+            return left>20 && right>20;
+        }""")
+        locator("#frustum-depth").fill("7")
+        expect(locator("#frustum-value")).to_have_text("7.00 m")
+        locator("#fit-frustums").click()
+        expect(locator("#angle")).to_have_value("free")
+
+    def hide_frustums():
+        locator("#frustums").uncheck()
+        expect(locator("#frustum-overlay")).to_be_hidden()
+        expect(locator("#frustum-settings")).to_be_hidden()
+        locator("#home").click()
+
     page.goto(url)
     ready()
     urdf = ET.parse(OUT / "promise.urdf")
@@ -124,6 +154,9 @@ def smoke(page, url, cpu):
     results.mkdir(exist_ok=True)
     prefix = "cpu-" if cpu else ""
     page.screenshot(path=results / (prefix + "explorer.png"))
+    show_frustums()
+    page.screenshot(path=results / (prefix + "explorer-frustums.png"))
+    hide_frustums()
     before = locator("#scene").screenshot()
 
     def value(joint):
@@ -197,15 +230,22 @@ def smoke(page, url, cpu):
 
     expect(locator("#fov")).to_have_text("70° HFOV")
     initial_camera = camera_image()
+    show_frustums()
+    assert camera_image() == initial_camera
+    page.screenshot(path=results / (prefix + "mujoco-frustums.png"))
+    outline = locator("#frustum-overlay").evaluate("c => c.toDataURL()")
     locator("#feed").click()
     expect(locator("#feed")).to_have_attribute("aria-pressed", "true")
     locator("#feed").click()
     locator("#pitch").fill("25")
     expect(locator("#pitch-value")).to_have_text("25° down")
     assert camera_image() != initial_camera
+    assert locator("#frustum-overlay").evaluate("c => c.toDataURL()") != outline
     locator("#pitch").fill("12")
     locator("#camera-on").uncheck()
     expect(locator("#feed")).to_be_hidden()
+    expect(locator("#frustum-overlay")).to_be_visible()
+    hide_frustums()
     locator("#camera-on").check()
     expect(locator("#feed")).to_be_visible()
     initial_scan = locator("#returns").text_content()

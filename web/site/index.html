@@ -18,6 +18,7 @@
   <main>
     <section id="viewport" aria-label="3D scene">
       <canvas id="scene" aria-label="PROMISE rover. Drag to orbit, scroll or pinch to zoom, right-drag to pan."></canvas>
+      <canvas id="frustum-overlay" aria-hidden="true" hidden></canvas>
       <canvas id="force-overlay" aria-hidden="true" hidden></canvas>
       <div class="source">
         <div><i></i><a id="file" href="@REPO@/blob/@SHA@/ros2/promise_description/urdf/promise.gazebo.urdf.xacro">promise.gazebo.urdf.xacro</a></div>
@@ -52,6 +53,18 @@
         <div class="tabs">
           <button id="joint-tab" aria-pressed="true">Joints <span></span></button>
           <button id="frame-tab" aria-pressed="false">Frames <span></span></button>
+        </div>
+        <div id="frustum-controls">
+          <div class="row">
+            <label class="check"><input type="checkbox" id="frustums" aria-controls="frustum-settings frustum-overlay">Stereo frustums</label>
+            <button id="fit-frustums" class="text" hidden>Fit view</button>
+          </div>
+          <div id="frustum-settings" hidden>
+            <label class="field">Frustum depth <output id="frustum-value" for="frustum-depth"></output>
+              <input id="frustum-depth" type="range" min=".25" max="20" step=".25" value="0.75">
+            </label>
+            <div class="frustum-key"><span>Left</span><span>Right</span>Bold lines touch terrain</div>
+          </div>
         </div>
         <div id="joints">
           <section class="pad">

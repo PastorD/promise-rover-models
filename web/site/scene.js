@@ -193,7 +193,8 @@ export function viewport(course) {
     return triad;
   }
 
-  let prepareView = () => {}, overlay, snapshot, sensorDirty = false;
+  const overlays = [];
+  let prepareView = () => {}, snapshot, sensorDirty = false;
   function illuminate(solar) {
     scene.userData.sun = solar;
     scene.environmentIntensity = solar.fill ? .075 : 0;
@@ -284,7 +285,7 @@ export function viewport(course) {
     if (context) renderer.render(scene, camera);
     else renderer.render(scene, camera, grid, markers, origin);
     compass(camera);
-    overlay?.(camera);
+    for (const drawOverlay of overlays) drawOverlay(camera);
     const placed = [];
     for (const {triad, label} of markers) {
       label.hidden = true;
@@ -327,7 +328,22 @@ export function viewport(course) {
     scene.add(object);
     redraw();
   }
-  return {show, frame, redraw, draw, track, home, stereo, illuminate, lite: !context,
-          onOverlay(fn) { overlay = fn; },
+  function fitFrustums(points,forward) {
+    // A three-quarter view makes both the lens separation and ground cut visible.
+    const box = new T.Box3().setFromPoints(points);
+    box.expandByPoint(origin.clone().add(new T.Vector3(1.6,1.6,1.6)));
+    box.expandByPoint(origin.clone().sub(new T.Vector3(1.6,1.6,.68)));
+    box.getCenter(controls.target);
+    const angle = Math.atan2(forward.y,forward.x);
+    const direction = new T.Vector3(-.8,-1,.83).applyAxisAngle(camera.up,angle).normalize();
+    const halfFov = Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.min(1,camera.aspect));
+    const distance = box.getBoundingSphere(new T.Sphere()).radius*1.06/Math.sin(halfFov);
+    controls.maxDistance = Math.max(controls.maxDistance,distance);
+    camera.position.copy(controls.target).addScaledVector(direction,distance);
+    controls.update();
+    redraw();
+  }
+  return {show, frame, redraw, draw, track, home, stereo, illuminate, fitFrustums, lite: !context,
+          onOverlay(fn) { overlays.push(fn); },
           onView(fn) { prepareView = fn; }};
 }

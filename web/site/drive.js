@@ -16,10 +16,16 @@ export function createDrive(mj, xml, heights, soil) {
   function commands(values, suffix) {
     return Object.entries(values).map(([key, value]) => [id(mj.mjtObj.mjOBJ_ACTUATOR, key + suffix), value]);
   }
-  const camera = id(mj.mjtObj.mjOBJ_CAMERA, 'stereo_left');
+  const stereo = ['stereo_left','stereo_right'].map(name => {
+    const index = id(mj.mjtObj.mjOBJ_CAMERA, name);
+    const [w,h] = model.cam_resolution.subarray(2*index,2*index+2);
+    return {index, fov:model.cam_fovy[index], aspect:w/h};
+  });
+  function cameraPose({index:i}) {
+    return {position:data.cam_xpos.subarray(3*i,3*i+3), rotation:data.cam_xmat.subarray(9*i,9*i+9)};
+  }
   const servo = id(mj.mjtObj.mjOBJ_ACTUATOR, 'head_pitch_joint_servo');
   const tilt = id(mj.mjtObj.mjOBJ_JOINT, 'head_pitch_joint');
-  const [width, height] = model.cam_resolution.subarray(2*camera, 2*camera+2);
   const hubs = [];
   for (const end of ['front','middle','rear']) for (const side of ['left','right']) {
     const g = id(mj.mjtObj.mjOBJ_GEOM, end+'_'+side+'_wheel_collision_0');
@@ -64,13 +70,25 @@ export function createDrive(mj, xml, heights, soil) {
   return {
     data, dt, hubs, measureForces,
     camera: {
-      fov: model.cam_fovy[camera], aspect: width/height,
+      ...stereo[0],
       pose() {
         // MuJoCo and Three.js cameras both look along local -Z with +Y up.
         mj.mj_fwdPosition(model, data);
-        return {position: data.cam_xpos.subarray(camera*3, camera*3+3),
-                rotation: data.cam_xmat.subarray(camera*9, camera*9+9)};
+        return cameraPose(stereo[0]);
       }
+    },
+    stereoPoses() {
+      mj.mj_fwdPosition(model,data);
+      return stereo.map(lens => ({...lens, ...cameraPose(lens)}));
+    },
+    surfaceRay(fieldRay) {
+      const groups = worldGroups(fieldRay);
+      return (origin,direction,limit) => {
+        const hit = mj.mj_ray(model,data,origin,direction,groups,true,-1,null,null);
+        const nearest = hit >= 0 && hit <= limit ? hit : Infinity;
+        if (!fieldRay) return nearest;
+        return Math.min(nearest,fieldRay(origin,direction,0,Math.min(limit,nearest)));
+      };
     },
     setPose(pose) {
       // Linear and angular speed have different units. Start each mode from rest.
@@ -133,10 +151,14 @@ export function createDrive(mj, xml, heights, soil) {
 
 // Same ray groups as scripts/mujoco_sensors.py. Only the world is visible
 // to the scanner. The physical rover collision proxies are in group 3.
+function worldGroups(fieldRay) {
+  // The terrain is in group 4. Test it separately when using grid traversal.
+  return [1, 1, 1, 0, fieldRay ? 0 : 1, 0];
+}
+
 function createScanner(mj, model, data, site, ground, config, rays, fieldRay) {
   const count = rays.length / 3;
-  // The terrain is in group 4. Test it separately when using grid traversal.
-  const groups = [1, 1, 1, 0, fieldRay ? 0 : 1, 0];
+  const groups = worldGroups(fieldRay);
   const directions = new Float64Array(rays.length);
   const ids = new mj.IntBuffer(count), ranges = new mj.DoubleBuffer(count);
   const body = model.site_bodyid[site];

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import load from '@mujoco/mujoco';
 import { Group, Vector3 } from 'three';
 import { manualCommand } from './site/controls.js';
+import { frustum, mujocoLens, opticalLens } from './site/frustums.js';
 import { frontLights, radiantIntensity } from './site/lamps.js';
 import { rockField } from './site/rocks.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
@@ -137,14 +138,53 @@ const cam = drive.camera;
 const level = cam.pose().position.slice();
 assert(Math.abs(cam.fov-43) < .01 && cam.aspect === 16/9);
 assert(Math.abs(level[1]-.036) < .001 && cam.pose().rotation[2] < -.99);
+
+// Both camera conventions must produce the same level, 70° horizontal view.
+const pair = drive.stereoPoses().map(mujocoLens);
+assert(Math.abs(pair[0].origin.y-pair[1].origin.y-.4)<1e-6);
+const tanX = Math.tan(35*Math.PI/180), tanY = tanX*9/16;
+for (const lens of pair) {
+  const frame = new Group();
+  frame.position.copy(lens.origin);
+  frame.rotation.set(-Math.PI/2,0,-Math.PI/2,'ZYX');
+  const optical = opticalLens({frame,tanX,tanY});
+  for (const key of ['origin','forward','right','up']) assert(lens[key].distanceTo(optical[key])<1e-6);
+  const short = frustum(lens,.75);
+  assert.equal(short.contacts.length,0);
+  const corners = short.edges.filter(([a]) => a === lens.origin);
+  assert.equal(corners.length,4);
+  for (const [,point] of corners) {
+    const d = point.clone().sub(lens.origin);
+    assert(Math.abs(d.x-.75)<1e-6 && Math.abs(Math.abs(d.y)-.75*tanX)<1e-6);
+    assert(Math.abs(Math.abs(d.z)-.75*tanY)<1e-6);
+  }
+  // On level ground the near boundary is set by the bottom image row.
+  const footprint = frustum(lens,7).contacts.flat();
+  assert(footprint.length && footprint.every(p => Math.abs(p.z)<1e-6));
+  const distances = footprint.map(p => p.x-lens.origin.x);
+  assert(Math.abs(Math.min(...distances)-lens.origin.z/tanY)<1e-5);
+  assert(Math.abs(Math.max(...distances)-7)<1e-6);
+}
+function terrainFootprint(sim, fieldRay) {
+  const lens = mujocoLens(sim.stereoPoses()[0]);
+  const points = frustum(lens,7,sim.surfaceRay(fieldRay)).contacts.flat();
+  assert(points.length && points.every(p => p.toArray().every(Number.isFinite)));
+  return points.map(p => p.z);
+}
+assert(Math.abs(Math.max(...terrainFootprint(drive))-.46)<1e-5);
 drive.setTilt(Math.PI/6, true);
 const tilted = cam.pose();
 assert(tilted.position[2] < level[2] && Math.abs(tilted.rotation[8]-.5) < 1e-5);
+for (const lens of drive.stereoPoses().map(mujocoLens)) {
+  assert(Math.abs(lens.forward.z+.5)<1e-6);
+  assert(frustum(lens,3).contacts.length>0);
+}
 
 const bridge = createDrive(mj, asset('bridge.xml').toString());
 checkStaticForces(bridge);
 const ids = courses.bridge.map(part => bridge.data.geom(part.name).id);
 bridge.reset();
+assert(Math.abs(Math.max(...terrainFootprint(bridge))-.56)<1e-5);
 bridge.setTilt(Math.PI/15, true);
 bridge.setPose(byAngle(0));
 const crossed = new Set();
@@ -236,6 +276,8 @@ const field = terrainRay(moon, heights);
 const rover = createDrive(mj, asset('moon.xml').toString(), heights);
 checkStaticForces(rover);
 rover.reset();
+const lunarFootprint = terrainFootprint(rover,field);
+assert(Math.min(...lunarFootprint)<-.1 && Math.max(...lunarFootprint)>.1);
 rover.setPose(byAngle(0));
 const rays = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.length/4);
 const subset = rays.filter((_, i) => Math.floor(i/3) % 32 === 0);
@@ -365,6 +407,9 @@ function testPlayground(config) {
 
   // Check the two pressure laws under identical loads and on identical geometry.
   drive.setPose(byAngle(0));
+  drive.reset(true,{x:spawn,y:bands.y,properties:beachSand});
+  const sandFootprint = terrainFootprint(drive,ray);
+  assert(Math.max(...sandFootprint)-Math.min(...sandFootprint)>.02);
   const y = bands.y+1.0625, ruts = [];
   for (const properties of [beachSand,lunarSoil]) {
     const start = {x:spawn,y:bands.y,properties};
