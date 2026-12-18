@@ -230,8 +230,11 @@ def smoke(page, url, cpu):
 
     expect(locator("#fov")).to_have_text("70° HFOV")
     initial_camera = camera_image()
+    # Compare sensor pixels directly. The inset's rounded corners and slight
+    # transparency also show the external scene, which moves on Fit view.
+    frame = locator("#camera-image").evaluate("c => c.toDataURL()")
     show_frustums()
-    assert camera_image() == initial_camera
+    assert locator("#camera-image").evaluate("c => c.toDataURL()") == frame
     page.screenshot(path=results / (prefix + "mujoco-frustums.png"))
     outline = locator("#frustum-overlay").evaluate("c => c.toDataURL()")
     locator("#feed").click()
