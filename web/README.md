@@ -23,6 +23,12 @@ The live inset takes its pose from MuJoCo’s `stereo_left` camera, its vertical
 
 `os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor on the ramp and bridge courses. Group 3 rover proxies are excluded. On the Moon and soil playground, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on both deformable surfaces so that the tracks are easy to see.
 
+### Stereo frustums
+
+The optional [frustum overlay](site/frustums.js) reads each mast camera's optical frame, horizontal field of view and image size from the expanded xacro in Explorer. MuJoCo supplies both live camera poses, vertical fields of view and resolutions in the simulator. The depth slider moves a plane perpendicular to each optical axis. It changes only the drawing, leaving the stereo image, lidar and dynamics alone.
+
+Thin lines mark the viewing volume and dashed lines mark the optical axes. Bold contours sample the image borders and the cut through the far plane. Explorer uses the flat ground at z = 0. MuJoCo uses rigid world geometry and the same terrain and wheel tracks as the lidar. These contours approximate the boundary and can miss small obstacles between samples or inside the image. **Fit view** positions the external camera to include the rover and both frustums.
+
 ### Wheel forces
 
 **Wheel forces** starts off on every course. The [drive](site/drive.js) samples the last solved step of each displayed frame before any sensor refresh. It transforms the normal and both friction components from each MuJoCo contact frame into world coordinates, reverses the sign for the first geometry and sums all contacts per wheel. On deformable surfaces it adds the wheel's SCM reaction. A tire can rest partly on sand and partly on a rock. The reading excludes motor torque, gravity and suspension loads.

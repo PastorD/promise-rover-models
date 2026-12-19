@@ -104,5 +104,15 @@ export async function robot(lite) {
   const base = roots[0];
   const footprint = links.get('base_footprint');
   if (footprint) base.position.z = -footprint.getWorldPosition(new T.Vector3()).z;
-  return {base, links, joints, presets, courses, lidar};
+  // Keep the Explorer tied to the expanded xacro, including optical frames,
+  // image aspect and horizontal field of view.
+  const stereo = ['stereo_left','stereo_right'].map(name => {
+    const sensor = doc.querySelector('sensor[type="camera"][name="'+name+'"]');
+    const frame = links.get(sensor.querySelector('gz_frame_id').textContent.trim());
+    const read = selector => Number(sensor.querySelector(selector).textContent);
+    const aspect = read('image width')/read('image height');
+    const tanX = Math.tan(read('horizontal_fov')/2);
+    return {frame,tanX,tanY:tanX/aspect};
+  });
+  return {base, links, joints, presets, courses, lidar, stereo};
 }

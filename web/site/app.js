@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { createDrive } from './drive.js';
 import { wheelForces } from './forces.js';
+import { frustumControls, opticalLens, mujocoLens } from './frustums.js';
 import { viewport } from './scene.js';
 import { addCourse } from './course.js';
 import { moonWorld } from './moon.js';
@@ -33,7 +34,8 @@ function presets(poses, apply) {
   return select;
 }
 
-function explorer(scene, {joints, links, presets:poses}) {
+function explorer(scene, {joints, links, presets:poses, stereo}) {
+  const updateFrustums = frustumControls(scene, () => stereo.map(opticalLens));
   const jointTab = $('joint-tab'), frameTab = $('frame-tab');
   jointTab.querySelector('span').textContent = joints.size;
   frameTab.querySelector('span').textContent = links.size;
@@ -81,6 +83,7 @@ function explorer(scene, {joints, links, presets:poses}) {
   }
   function redraw() {
     for (const joint of joints.values()) joint.refresh();
+    updateFrustums();
     scene.redraw();
   }
   function apply(pose) {
@@ -202,7 +205,10 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
   $('fov').textContent = Math.round(T.MathUtils.radToDeg(hfov)) + '° HFOV';
   const qpos = [...joints.values()].map(j => [j, drive.address(j.name)]);
   const rocker = drive.address('rocker_left_joint'), bogie = drive.address('bogie_left_joint');
-  const scanner = drive.scanner(lidar, rays, soil ? terrainRay(config, heights, soil) : undefined);
+  const fieldRay = soil ? terrainRay(config, heights, soil) : undefined;
+  const scanner = drive.scanner(lidar, rays, fieldRay);
+  $('camera-on').closest('.row').after($('frustum-controls'));
+  const updateFrustums = frustumControls(scene, () => drive.stereoPoses().map(mujocoLens), drive.surfaceRay(fieldRay));
   const cloud = addCourse(scene, soil ? [] : config, rays.length / 3);
   window.addEventListener('pagehide', e => {
     if (!e.persisted) { scanner.dispose(); drive.dispose(); }
@@ -287,6 +293,7 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     const euler = new T.Euler().setFromQuaternion(base.quaternion, 'ZYX');
     scene.track(q[0], q[1], $('follow').checked, soil ? q[2] - .92 : 0, euler.z);
     cameraTick(data.time, force);
+    updateFrustums();
     $('clock').textContent = data.time.toFixed(2) + ' s';
     $('position').textContent = q[0].toFixed(3) + ' / ' + q[1].toFixed(3);
     $('heading').textContent = T.MathUtils.radToDeg(euler.z).toFixed(1) + '°';
