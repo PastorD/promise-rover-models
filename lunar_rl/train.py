@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -54,6 +55,20 @@ def ppo_cfg(device, seed, iterations):
     )
 
 
+def straight_action(speed, device):
+    """Invert the task's wheel target curve, including its quadratic braking term."""
+    correction = speed - 3.0 if speed >= 3.0 else (1.0 - math.sqrt(25.0 - 8.0 * speed)) / 4.0
+    return torch.tensor([correction] * 6 + [0.0], device=device)
+
+
+@torch.no_grad()
+def initialize_drive(actor, speed):
+    """Start exploration around the same command used by the straight-line benchmark."""
+    output = actor.mlp[-1]
+    output.weight.zero_()
+    output.bias.copy_(straight_action(speed, output.bias.device))
+
+
 @torch.inference_mode()
 def evaluate(env, policy):
     """Score each initial lane exactly once, regardless of the order in which rovers finish."""
@@ -61,11 +76,7 @@ def evaluate(env, policy):
     active = torch.ones(env.num_envs, device=env.device, dtype=torch.bool)
     results = {}
     for _ in range(env.max_episode_length):
-        if policy is None:
-            actions = torch.zeros(env.num_envs, 7, device=env.device)
-        else:
-            actions = policy(obs)
-        obs, _, done, info = env.step(actions)
+        obs, _, done, info = env.step(policy(obs))
         finished = active & done.bool()
         for name, values in info["climb"].items():
             if name not in results:
@@ -93,16 +104,26 @@ def main():
         "--curriculum-steps", type=int, default=25600, help="Steps per world to reach 22–30 degrees"
     )
     parser.add_argument("--run-dir", type=Path, help="New training directory for logs and checkpoints")
+    parser.add_argument(
+        "--start-speed",
+        type=float,
+        help="Straight wheel speed in rad/s for the baseline or initial policy mean",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--resume", type=Path, help="Continue training from a trusted model_N.pt")
     mode.add_argument("--evaluate", type=Path, help="Score a trusted checkpoint on fresh lanes")
-    mode.add_argument("--baseline", action="store_true", help="Score a straight 3 rad/s controller")
+    mode.add_argument("--baseline", action="store_true", help="Score a straight controller, default 3 rad/s")
     args = parser.parse_args()
     scoring = args.evaluate is not None or args.baseline
     if args.num_envs is None:
         args.num_envs = 4 if args.device == "cpu" else 256
     if args.seed is None:
         args.seed = 10001 if scoring else 42
+    if args.start_speed is not None:
+        if not 0.0 <= args.start_speed <= 4.0:
+            parser.error("--start-speed must be between 0 and 4 rad/s")
+        if args.resume or args.evaluate:
+            parser.error("--start-speed applies only to a new policy or --baseline")
     if args.slope is not None and not 0 <= args.slope <= 35:
         parser.error("--slope must be between 0 and 35 degrees")
     if args.roughness is not None and not 0 <= args.roughness <= 1:
@@ -134,7 +155,9 @@ def main():
     try:
         env = wrap_rsl_rl_env(task, agent)
         if args.baseline:
-            print(json.dumps(evaluate(env, None)))
+            speed = args.start_speed if args.start_speed is not None else 3.0
+            targets = straight_action(speed, env.device).expand(env.num_envs, -1)
+            print(json.dumps({"baseline_rad_s": speed, **evaluate(env, lambda obs: targets)}))
             return
         runner = create_rsl_rl_runner(env, agent, str(run) if run else None, inference=scoring)
         if args.evaluate:
@@ -145,6 +168,8 @@ def main():
             runner.load(str(args.resume), map_location=args.device)
             runner.current_learning_iteration += 1  # saved index is the last completed update
             env.reset()
+        elif args.start_speed is not None:
+            initialize_drive(runner.alg.get_policy(), args.start_speed)
         runner.learn(num_learning_iterations=args.iterations, init_at_random_ep_len=False)
         print(f"Checkpoint saved to {run / f'model_{runner.current_learning_iteration}.pt'}")
     finally:

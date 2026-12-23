@@ -1,6 +1,6 @@
 # PROMISE lunar climb
 
-Train a straight uphill traverse from a standing start. Each rover must reach **8 m of horizontal progress within 30 s**. Compare the learned controller with a straight drive at 3 rad/s on the same unseen lanes. The task runs headlessly and uses only proprioception.
+Train a straight uphill traverse from a standing start. Each rover must reach **8 m of horizontal progress within 30 s**. Compare the learned controller with straight drives at 3 and 4 rad/s on the same unseen lanes. The task runs headlessly and uses only proprioception.
 
 ## Run on CUDA
 
@@ -27,11 +27,20 @@ python -m lunar_rl.train --resume lunar_rl/runs/first/model_999.pt --iterations 
 
 Resuming restores policy, critic, optimizer and curriculum step. It starts fresh episodes and restores the lane generator when the device type matches. Use the original terrain and curriculum options again if you changed them.
 
+For a focused experiment on the steepest curriculum grade, initialize the actor's mean action at the 4 rad/s wheel limit. The rover still starts at rest and accelerates under the same slew limits. PPO can change all seven outputs from the first update.
+
+```bash
+python -m lunar_rl.train --slope 30 --roughness 1 --start-speed 4 --run-dir lunar_rl/runs/steep
+```
+
+By default RSL-RL initializes the network. With `--start-speed` (0–4 rad/s), the last layer starts with zero weights and biases set for straight driving at that speed. This option applies to new training runs and baselines. A loaded checkpoint supplies its own actions.
+
 ## Score on unseen terrain
 
 ```bash
 for grade in 20 25 30; do
     python -m lunar_rl.train --baseline --slope "$grade" --num-envs 64 --seed 10001
+    python -m lunar_rl.train --baseline --start-speed 4 --slope "$grade" --num-envs 64 --seed 10001
     python -m lunar_rl.train --evaluate lunar_rl/runs/first/model_999.pt --slope "$grade" --num-envs 64 --seed 10001
 done
 ```

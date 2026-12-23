@@ -14,7 +14,7 @@ from isaaclab_rl.entrypoints.backends.runner_rsl_rl import (
 
 from .env import GOAL, LunarClimb, task_cfg
 from .soil import CELL, ELASTIC, NY, X0, Y0, LunarSoil
-from .train import ppo_cfg
+from .train import initialize_drive, ppo_cfg, straight_action
 
 
 class ContactTest(unittest.TestCase):
@@ -123,12 +123,25 @@ class ClimbTest(unittest.TestCase):
         torch.testing.assert_close(env.ctrl_v[1, env.drive], torch.full((6,), 0.2))
         torch.testing.assert_close(env.ctrl_p[1, env.joint_pos[:4]], torch.tensor([0.03, -0.03, 0.03, -0.03]))
 
+    def test_baseline_speed(self):
+        for speed in (0.0, 1.5, 3.0, 4.0):
+            command = straight_action(speed, "cpu").expand(2, -1)
+            for _ in range(21):
+                self.task._pre_physics_step(command)
+            torch.testing.assert_close(self.task.command[:, :6], torch.full((2, 6), speed))
+            self.assertTrue((self.task.command[:, 6] == 0).all())
+
     def test_ppo_update_and_resume(self):
         cfg = ppo_cfg("cpu", 42, 1)
         cfg.num_steps_per_env = 16
         env = wrap_rsl_rl_env(self.task, cfg)
         with tempfile.TemporaryDirectory() as run:
             runner = create_rsl_rl_runner(env, cfg, run)
+            initialize_drive(runner.alg.get_policy(), 4.0)
+            torch.testing.assert_close(
+                runner.get_inference_policy()(env.get_observations()),
+                straight_action(4.0, "cpu").expand(2, -1),
+            )
             before = [p.clone() for p in runner.alg.get_policy().parameters()]
             runner.learn(1)
             after = runner.get_inference_policy()
