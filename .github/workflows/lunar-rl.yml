@@ -1,0 +1,32 @@
+name: Lunar climbing
+on:
+  pull_request:
+    paths:
+      - .github/workflows/lunar-rl.yml
+      - lunar_rl/**
+      - newton_sim/rover.py
+      - ros2/promise_description/urdf/promise.urdf
+      - ros2/promise_description/scripts/kinematics.py
+      - ros2/promise_description/scripts/sensor_rays.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  climb:
+    name: Isaac Lab, Newton, MuJoCo Warp and PPO on CPU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: false
+      - name: Install headless training dependencies and test parallel worlds
+        run: |
+          uv venv .build-rl --python 3.12
+          uv pip install --python .build-rl/bin/python --torch-backend cpu -r lunar_rl/requirements.txt
+          .build-rl/bin/python -m unittest -v lunar_rl.test_climb

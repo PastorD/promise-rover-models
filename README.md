@@ -172,6 +172,10 @@ MUJOCO_GL=egl uv run --python 3.12 --with mujoco==4.0.0 --with pillow \
 
 The screenshot is taken at base x = 3.0 m, on the incline, pitched 3° nose up. The full 9 m run crosses the ramp without help. It rises 9 cm, pitches between −3.7° and +3.7°, drifts 9 mm sideways, and has no MuJoCo warnings. The rocker-differential residual stays under 0.0002 rad. The scan runs `mj_multiRay` on 8 threads, about 0.1 s per 131,072-ray scan instead of 0.55 s on one thread, with identical results.
 
+## Train a lunar climbing policy
+
+[Train and evaluate PPO in Isaac Lab](lunar_rl/README.md) with the PROMISE URDF, Newton and MuJoCo Warp. Six wheel drives and four steering joints take the rover up an 8 m course. Each parallel world has its own deformable SCM soil and wheel tracks. The curriculum progresses from 6–12° to 22–30° slopes. The policy uses IMU and joint measurements and previous commands. Training is headless, with a CPU check and a CUDA training recipe.
+
 ## Run in Newton on lunar regolith
 
 [`newton_sim/`](newton_sim/) drives the rover 4 m over about 1.1 million particles of granular lunar regolith in NVIDIA Newton 1.8.0. The soil and the rover are coupled both ways, and the same cameras and OS1 lidar as in Gazebo are rendered. The regolith run needs an NVIDIA GPU with at least 4 GB of memory.
