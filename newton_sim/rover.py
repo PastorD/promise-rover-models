@@ -103,10 +103,19 @@ class RoverHandles:
     body_ids: list[int] = field(default_factory=list)
 
 
-def add_promise(builder: newton.ModelBuilder, base_xform: wp.transform, wheel_soil_friction: float) -> RoverHandles:
+def add_promise(
+    builder: newton.ModelBuilder, base_xform: wp.transform, wheel_soil_friction: float, *, visuals: bool = True
+) -> RoverHandles:
     """Add the rover with a floating base, drives, and wheel-soil friction."""
     # Resolve package:// URIs to this checkout so a sourced ROS install is never picked instead.
     xml = URDF.read_text().replace("package://promise_description/", f"{DESCRIPTION}/")
+    if not visuals:
+        # Headless training only needs inertias, joints and collision primitives.
+        root = ET.fromstring(xml)
+        for link in root.findall("link"):
+            for visual in link.findall("visual"):
+                link.remove(visual)
+        xml = ET.tostring(root, encoding="unicode")
     body_start, joint_start = builder.body_count, builder.joint_count
     builder.add_urdf(
         xml,

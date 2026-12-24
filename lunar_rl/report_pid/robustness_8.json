@@ -1,0 +1,236 @@
+{
+ "limit": 8.0,
+ "cells": [
+  "30:1.5",
+  "32:1"
+ ],
+ "lanes": 128,
+ "seed": 10001,
+ "rows": [
+  {
+   "group": "gains",
+   "variant": "tuned",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 1.0,
+   "32:1": 0.9922
+  },
+  {
+   "group": "gains",
+   "variant": "kp \u00d70.5",
+   "gains": {
+    "kp": 0.5878839314637213,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9688,
+   "32:1": 0.9844
+  },
+  {
+   "group": "gains",
+   "variant": "kp \u00d72",
+   "gains": {
+    "kp": 2.3515357258548852,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9922,
+   "32:1": 1.0
+  },
+  {
+   "group": "gains",
+   "variant": "kd \u00d70.5",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 0.921807563440909,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9609,
+   "32:1": 0.9531
+  },
+  {
+   "group": "gains",
+   "variant": "kd \u00d72",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 3.687230253763636,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9453,
+   "32:1": 0.9922
+  },
+  {
+   "group": "gains",
+   "variant": "no integral (ki = 0)",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.0,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9766,
+   "32:1": 0.9922
+  },
+  {
+   "group": "gains",
+   "variant": "PD on heading only (ki = 0, ky = 0)",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.0,
+    "kd": 1.843615126881818,
+    "ky": 0.0,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9922,
+   "32:1": 0.9922
+  },
+  {
+   "group": "gains",
+   "variant": "untuned starting gains",
+   "gains": {
+    "kp": 2.0,
+    "ki": 0.0,
+    "kd": 0.3,
+    "ky": 0.4,
+    "max_heading": 0.35,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.7266,
+   "32:1": 0.6484
+  },
+  {
+   "group": "sensors",
+   "variant": "ideal heading and lane offset",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9922,
+   "32:1": 0.9922
+  },
+  {
+   "group": "sensors",
+   "variant": "no lane offset (ky = 0)",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.0,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9766,
+   "32:1": 1.0
+  },
+  {
+   "group": "sensors",
+   "variant": "heading noise 0.02 rad",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9766,
+   "32:1": 0.9922
+  },
+  {
+   "group": "sensors",
+   "variant": "heading noise 0.05 rad",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9844,
+   "32:1": 0.9922
+  },
+  {
+   "group": "sensors",
+   "variant": "heading bias \u00b10.03 rad",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9766,
+   "32:1": 0.9766
+  },
+  {
+   "group": "sensors",
+   "variant": "heading bias \u00b10.1 rad",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.09427622165524165,
+    "kd": 1.843615126881818,
+    "ky": 0.02,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.0938,
+   "32:1": 0.0469
+  },
+  {
+   "group": "sensors",
+   "variant": "gyro dead reckoning, no heading or lane sensor",
+   "gains": {
+    "kp": 1.1757678629274426,
+    "ki": 0.0,
+    "kd": 1.843615126881818,
+    "ky": 0.0,
+    "max_heading": 0.4051660226034331,
+    "differential": 0.0,
+    "speed": null
+   },
+   "30:1.5": 0.9766,
+   "32:1": 0.9922
+  }
+ ]
+}

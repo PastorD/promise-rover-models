@@ -1,0 +1,34 @@
+[
+ {
+  "grade": 30.0,
+  "rough": 1.0,
+  "vs": "pid",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.8958333134651184,
+  "ablation": 0.9869791865348816,
+  "learned_only": 3,
+  "ablation_only": 38,
+  "p": 0.0
+ },
+ {
+  "grade": 28.0,
+  "rough": 1.5,
+  "vs": "pid",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.9947916865348816,
+  "ablation": 0.9947916865348816,
+  "learned_only": 2,
+  "ablation_only": 2,
+  "p": 1.0
+ }
+]

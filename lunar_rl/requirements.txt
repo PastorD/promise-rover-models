@@ -1,0 +1,7 @@
+# Isaac Lab's kitless PyPI distribution includes isaaclab_newton and isaaclab_rl.
+isaaclab==3.1.0
+newton==1.9.0
+mujoco-core==4.1.0
+mujoco-warp==4.1.0
+warp-lang==1.20.1
+rsl-rl-lib-extras==6.0.0.2
