@@ -1,0 +1,16 @@
+{
+  "device": "cuda:0",
+  "num_envs": 1024,
+  "iterations": 2000,
+  "seed": 42,
+  "slope": null,
+  "roughness": null,
+  "curriculum_steps": 64000,
+  "max_slope": 32.0,
+  "max_roughness": 1.5,
+  "run_dir": "lunar_rl/runs/steep_rough",
+  "start_speed": 4.0,
+  "resume": null,
+  "evaluate": null,
+  "baseline": false
+}

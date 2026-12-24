@@ -29,6 +29,26 @@ def terrain(x, y, grade, roughness, phases):
     return torch.tan(torch.deg2rad(grade)) * rise + roughness * blend.square() * (3 - 2 * blend) * bumps
 
 
+SPECTRAL_WAVES = 12  # sinusoids per lane in the frequency-controlled terrain
+SPECTRAL_SPREAD = 0.15  # log-normal spread of each wave's wavenumber around the target
+
+
+def spectral_terrain(x, y, grade, height, wavenumber, direction, phase):
+    """Same ramp as terrain(), with random bumps of one dominant wavelength and a fixed RMS height.
+
+    height is the RMS bump height in metres. wavenumber, direction and phase are (lanes, waves) tensors:
+    each wave has its own wavenumber [rad/m], heading on the surface and phase. Equal amplitudes give an
+    RMS of height for any wavelength, so the frequency changes while the height does not.
+    """
+    d = (x - 1.5).clamp_min(0)
+    blend = d.clamp_max(1)
+    rise = (d - 0.5 * blend) * blend
+    k, theta, phi = (t[..., None, None] for t in (wavenumber, direction, phase))
+    waves = torch.sin(k * (x[..., None, :, :] * torch.cos(theta) + y[..., None, :, :] * torch.sin(theta)) + phi)
+    bumps = height[..., None, None] * math.sqrt(2.0 / wavenumber.shape[-1]) * waves.sum(-3)
+    return torch.tan(torch.deg2rad(grade))[..., None, None] * rise + blend.square() * (3 - 2 * blend) * bumps
+
+
 @wp.kernel(enable_backward=False)
 def _tick(clock: wp.array(dtype=int)):
     clock[0] += 1
@@ -165,6 +185,19 @@ class LunarSoil:
     def reset(self, ids, grade, roughness, phases, strength):
         h = terrain(self.x, self.y, grade[:, None, None], roughness[:, None, None], phases[:, :, None, None])
         self.bed[ids] = h.flatten(1)
+        self.strength[ids] = strength
+        self.history[ids] = 0
+        self.last[ids] = -1
+        self.loads[ids] = 0
+
+    def reset_spectral(self, ids, grade, height, wavenumber, direction, phase, strength):
+        ids = torch.as_tensor(ids, device=self.bed.device).long()
+        # The wave sum holds lanes x waves x grid values, so build the surface a few lanes at a time.
+        for k in range(0, len(ids), 64):
+            part = slice(k, k + 64)
+            h = spectral_terrain(self.x, self.y, grade[part], height[part], wavenumber[part], direction[part],
+                                 phase[part])
+            self.bed[ids[part]] = h.flatten(1)
         self.strength[ids] = strength
         self.history[ids] = 0
         self.last[ids] = -1

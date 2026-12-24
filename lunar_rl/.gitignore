@@ -1,2 +1,6 @@
 .venv/
 runs/
+report/*.npz
+report_fast_wheels/*.npz
+report_pid/*.npz
+report_failures/*.npz

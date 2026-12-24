@@ -1,0 +1,50 @@
+[
+ {
+  "grade": 30.0,
+  "rough": 1.5,
+  "vs": "pid",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.8802083134651184,
+  "ablation": 0.9765625,
+  "learned_only": 7,
+  "ablation_only": 44,
+  "p": 0.0
+ },
+ {
+  "grade": 32.0,
+  "rough": 1.0,
+  "vs": "pid",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.765625,
+  "ablation": 0.984375,
+  "learned_only": 2,
+  "ablation_only": 86,
+  "p": 0.0
+ },
+ {
+  "grade": 30.0,
+  "rough": 1.0,
+  "vs": "pid",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 1.0,
+  "ablation": 1.0,
+  "learned_only": 0,
+  "ablation_only": 0,
+  "p": 1.0
+ }
+]

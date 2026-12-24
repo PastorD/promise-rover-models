@@ -1,0 +1,66 @@
+[
+ {
+  "grade": 30.0,
+  "rough": 1.5,
+  "vs": "mean_wheels",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.8828125,
+  "ablation": 0.875,
+  "learned_only": 25,
+  "ablation_only": 22,
+  "p": 0.7709
+ },
+ {
+  "grade": 30.0,
+  "rough": 1.5,
+  "vs": "steer_only",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.8828125,
+  "ablation": 0.8177083134651184,
+  "learned_only": 45,
+  "ablation_only": 20,
+  "p": 0.0026
+ },
+ {
+  "grade": 32.0,
+  "rough": 1.0,
+  "vs": "mean_wheels",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.765625,
+  "ablation": 0.7005208134651184,
+  "learned_only": 37,
+  "ablation_only": 12,
+  "p": 0.0005
+ },
+ {
+  "grade": 32.0,
+  "rough": 1.0,
+  "vs": "steer_only",
+  "lanes": 384,
+  "seeds": [
+   10001,
+   20001,
+   30001
+  ],
+  "learned": 0.765625,
+  "ablation": 0.7395833134651184,
+  "learned_only": 45,
+  "ablation_only": 35,
+  "p": 0.3143
+ }
+]

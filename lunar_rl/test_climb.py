@@ -12,7 +12,8 @@ from isaaclab_rl.entrypoints.backends.runner_rsl_rl import (
     wrap_rsl_rl_env,
 )
 
-from .env import GOAL, LunarClimb, task_cfg
+from .env import GOAL, LunarClimb, task_cfg, wheel_action, wheel_target
+from .pid import Gains, LaneKeeper
 from .soil import CELL, ELASTIC, NY, X0, Y0, LunarSoil
 from .train import initialize_drive, ppo_cfg, straight_action
 
@@ -69,19 +70,28 @@ class ClimbTest(unittest.TestCase):
     def setUp(self):
         self.task.reset(seed=10001)
 
-    def test_proprioception_only_and_seed(self):
+    def test_actor_inputs_and_seed(self):
         env = self.task
         initial = env._get_observations()
-        self.assertEqual(set(initial), {"policy"})
-        self.assertEqual(initial["policy"].shape, (2, 35))
+        self.assertEqual(set(initial), {"policy", "critic"})
+        self.assertEqual(initial["policy"].shape, (2, 38))
+        self.assertEqual(initial["critic"].shape, (2, 51))
+        torch.testing.assert_close(initial["critic"][:, :38], initial["policy"])
         bed = env.soil.bed.clone()
         self.assertFalse(torch.equal(bed[0], bed[1]))
+        # The actor ignores progress, height, world velocity, grade and soil.
         env.slope += 5.0
-        env.base[:, :3] += 1.0
+        env.base[:, [0, 2]] += 1.0
         env.twist[:, :, :3] += 1.0
         env.soil.bed.zero_()
         env.soil.history.fill_(0.01)
-        torch.testing.assert_close(initial["policy"], env._get_observations()["policy"])
+        moved = env._get_observations()
+        torch.testing.assert_close(initial["policy"], moved["policy"])
+        self.assertFalse(torch.equal(initial["critic"], moved["critic"]))
+        # Lane offset is the only position the actor sees.
+        env.base[:, 1] += 0.6
+        torch.testing.assert_close(env._get_observations()["policy"][:, 37] - initial["policy"][:, 37],
+                                   torch.full((2,), 0.5))
         env.reset(seed=10001)
         torch.testing.assert_close(bed, env.soil.bed)
 
@@ -130,6 +140,57 @@ class ClimbTest(unittest.TestCase):
                 self.task._pre_physics_step(command)
             torch.testing.assert_close(self.task.command[:, :6], torch.full((2, 6), speed))
             self.assertTrue((self.task.command[:, 6] == 0).all())
+
+    def test_raised_wheel_limit(self):
+        env = self.task
+        original = env.cfg.max_wheel_speed
+        self.addCleanup(setattr, env.cfg, "max_wheel_speed", original)
+        env.cfg.max_wheel_speed = 8.0
+        for speed in (0.0, 3.0, 6.0, 8.0):
+            torch.testing.assert_close(wheel_target(wheel_action(speed, 8.0), 8.0), torch.tensor(speed))
+            env.command.zero_()
+            command = straight_action(speed, "cpu", 8.0).expand(2, -1)
+            # The 4 rad/s² slew limit is unchanged, so 8 rad/s takes 40 steps from rest.
+            for _ in range(41):
+                env._pre_physics_step(command)
+            torch.testing.assert_close(env.command[:, :6], torch.full((2, 6), speed))
+        # At the 4 rad/s limit the curve is the original 3 + a - 2 min(a, 0)^2.
+        a = torch.linspace(-1, 1, 9)
+        torch.testing.assert_close(wheel_target(a), 3 + a - 2 * a.clamp_max(0).square())
+
+    def test_pid_lane_keeper(self):
+        env = self.task
+        keeper = LaneKeeper(Gains(kp=2.0, kd=0.0, ky=0.0), 2, "cpu", 4.0)
+        obs = env._get_observations()["policy"].clone()
+        obs[:, 35] = torch.tensor([0.1, -0.1]).sin()  # heading left, then right
+        obs[:, 36] = torch.tensor([0.1, -0.1]).cos() - 1
+        obs[:, 5] = 0.0
+        action = keeper(obs)
+        # Steer back toward uphill, with every wheel at the limit.
+        self.assertLess(action[0, 6], 0)
+        self.assertGreater(action[1, 6], 0)
+        torch.testing.assert_close(wheel_target(action[:, :6]), torch.full((2, 6), 4.0))
+        # The integrator resets with each episode.
+        keeper.integral.fill_(0.5)
+        keeper.on_done(torch.tensor([True, False]))
+        torch.testing.assert_close(keeper.integral, torch.tensor([0.0, 0.5]))
+
+    def test_spectral_terrain(self):
+        env = self.task
+        self.addCleanup(setattr, env, "lane_spectrum", None)
+        self.addCleanup(setattr, env, "lane_terrain", None)
+        env.lane_terrain = torch.tensor([[0.0, 0.0], [0.0, 0.0]])
+        env.lane_spectrum = torch.tensor([[0.05, 3.0], [0.05, 0.5]])
+        env.reset(seed=3)
+        x = env.soil.x[0, :, 0]
+        bed = env.soil.bed.view(2, len(x), -1)[:, x > 2.6]
+        # Same RMS height at both wavelengths, so only the frequency differs.
+        torch.testing.assert_close(bed.std((1, 2)), torch.full((2,), 0.05), atol=0.012, rtol=0)
+        slope = (bed[:, 1:] - bed[:, :-1]).abs().mean((1, 2))
+        self.assertGreater(slope[1], 4 * slope[0])
+        first = env.soil.bed.clone()
+        env.reset(seed=4)
+        self.assertFalse(torch.equal(first, env.soil.bed))  # new random waves on every reset seed
 
     def test_ppo_update_and_resume(self):
         cfg = ppo_cfg("cpu", 42, 1)
