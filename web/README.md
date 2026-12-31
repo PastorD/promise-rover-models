@@ -15,13 +15,23 @@ Open [localhost:8000](http://localhost:8000/) and choose **3D printing** for the
 
 Rebuild after editing the xacro, an included URDF, geometry, MJCF, OS1 profile, drive adapter or README. The URDF link tree drives the explorer. The WebAssembly simulator still takes its dynamics from the MJCF, so keep the joint names and axes in sync. Joint presets use the steering centers in `scripts/kinematics.py`. The displayed geometry uses Z-up metre-scale Collada triangles with normals and diffuse colors. The web copy uses meshopt compression with 16-bit positions. It does not change any source assets.
 
+## Measuring the web simulation
+
+After building the site, run these from the repository root. The [timing notes](PERFORMANCE.md) include a comparison with the original build and instructions for checking a change against a saved baseline.
+
+```bash
+node web/benchmark.mjs
+uv run --python 3.12 --with playwright==1.62.0 web/benchmark_site.py --renderer canvas
+uv run --python 3.12 --with playwright==1.62.0 web/benchmark_site.py --renderer webgl
+```
+
 ## Courses and sensors
 
 The builder creates independent MJCF worlds for the ramp, bridge, Moon and soil playground. Rigid obstacles use the same convex cross sections and lateral extents for contact and rendering. The edge paint is cosmetic. The bridge is two separate planks suspended between two ramps. Each course has a shareable URL and loads its own world. Desktop models remain unchanged.
 
 The live inset takes its pose from MuJoCo’s `stereo_left` camera, its vertical field of view from `cam_fovy` and its aspect ratio from `cam_resolution`. The browser renders the Three.js scene at up to 640 × 360 (384 × 216 in CPU view), with a target cadence of 10 Hz in simulation time. The optical view excludes the point cloud and rover geometry. The pitch control sets the MJCF head servo while driving and positions the joint immediately while paused. It affects both sensors.
 
-`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo casts rays against the obstacles, including rocks, and against the flat floor on the ramp and bridge courses. Group 3 rover proxies are excluded. On the Moon and soil playground, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on both deformable surfaces so that the tracks are easy to see.
+`os1.bin` comes from the 128 × 1024 OS1 grid and aperture mask in `data/os1_rev8_profile.json`. The browser rotates all visible beams with the lidar site. MuJoCo tests rays that can reach obstacles, including moving rocks. Rays that miss all obstacle bounds on the ramp and bridge use the same horizontal floor dimensions as the MJCF. Group 3 rover proxies are excluded. On the Moon and soil playground, grid traversal intersects the SW–NE height-field triangles and any refined wheel tracks and takes the nearest hit across terrain and rocks. The viewer draws one in four returns and counts the full scan. Scanning starts off on both deformable surfaces so that the tracks are easy to see.
 
 ### Stereo frustums
 

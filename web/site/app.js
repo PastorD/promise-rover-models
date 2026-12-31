@@ -172,15 +172,22 @@ function solarControl(config, setHour) {
   $('hour').oninput();
 }
 
-async function simulation(scene, {base, joints, presets:poses, courses, lidar}) {
-  $('loading').textContent = 'Starting MuJoCo WebAssembly…';
-  document.querySelector('[data-course="' + course + '"]').setAttribute('aria-current', 'page');
-  const lunar = course === 'moon', field = course === 'playground', config = courses[course];
-  const [{default: load}, xml, rays, heights, horizon, fines, basalt] = await Promise.all([
-    import('./vendor/mujoco.js'), read(course === 'ramp' ? 'dynamics.xml' : course + '.xml'),
+// Compile WebAssembly and load only the selected course while the rover GLB
+// downloads and decodes. Other tabs never request these simulation assets.
+function simulationAssets() {
+  const lunar = course === 'moon', field = course === 'playground';
+  return Promise.all([
+    import('./vendor/mujoco.js').then(({default: load}) => load()),
+    read(course === 'ramp' ? 'dynamics.xml' : course + '.xml'),
     binary('os1.bin'), (lunar || field) && binary(course+'.bin'), lunar && binary('horizon.bin'),
     lunar && binary('fines.bin', Int8Array), (lunar || field) && binary('basalt.bin', Uint8Array)
   ]);
+}
+
+function simulation(scene, {base, joints, presets:poses, courses, lidar}, assets) {
+  document.querySelector('[data-course="' + course + '"]').setAttribute('aria-current', 'page');
+  const lunar = course === 'moon', field = course === 'playground', config = courses[course];
+  const [mj, xml, rays, heights, horizon, fines, basalt] = assets;
   if (course === 'bridge') {
     $('course-note').textContent = 'Climb 56 cm, cross the two 4 m planks, then tackle staggered slopes.';
     $('objects').textContent = 'Bridge & slopes';
@@ -196,7 +203,7 @@ async function simulation(scene, {base, joints, presets:poses, courses, lidar}) 
     $('returns').textContent = 'Off';
   }
   // The single-thread build works on Pages without cross-origin isolation headers.
-  const drive = createDrive(await load(), xml, heights, soil);
+  const drive = createDrive(mj, xml, heights, soil);
   wheelForces(scene,drive);
   const playground = field && playgroundWorld(scene,config,heights,soil,drive,basalt);
   const {data, dt} = drive;
@@ -403,10 +410,10 @@ async function start() {
   }
   if (mode === 'clip') step = await animation(scene);
   else {
-    const rover = await robot(scene.lite);
+    const [rover, assets] = await Promise.all([robot(scene.lite), mode === 'mujoco' && simulationAssets()]);
     scene.show(rover.base);
     $('stats').textContent = rover.joints.size + ' joints · ' + rover.links.size + ' frames';
-    if (mode === 'mujoco') step = await simulation(scene, rover);
+    if (mode === 'mujoco') step = simulation(scene, rover, assets);
     else explorer(scene, rover);
   }
   if (scene.lite && mode !== 'mujoco') $('stats').textContent += ' · CPU view';

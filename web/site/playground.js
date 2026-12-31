@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { beachSand, lunarSoil, looseSand } from './soil.js';
 import { basaltMaterial } from './rocks.js';
-import { trackSurface } from './tracks.js';
+import { gridIndices, trackSurface } from './tracks.js';
 
 const $ = id => document.getElementById(id);
 
@@ -66,14 +66,12 @@ function bed(scene, config, heights, soil) {
   const {n, half, low, span} = config, step = 2*half/(n-1);
   const g = new T.BufferGeometry();
   const position = new T.BufferAttribute(new Float32Array(3*n*n),3);
-  const indices = new Uint32Array(6*(n-1)**2);
   for (let j=0; j<n; j++) for (let i=0; i<n; i++) {
     const k = j*n+i;
     position.setXYZ(k,i*step-half,j*step-half,low+span*heights[k]);
-    if (i<n-1 && j<n-1) indices.set([k,k+1,k+n+1,k,k+n+1,k+n],6*(j*(n-1)+i));
   }
   g.setAttribute('position',position);
-  g.setIndex(new T.BufferAttribute(indices,1));
+  g.setIndex(new T.BufferAttribute(gridIndices(n-1),1));
   g.computeVertexNormals();
   const map = new T.CanvasTexture(laneMap(config));
   map.colorSpace = T.SRGBColorSpace;
@@ -100,9 +98,28 @@ function bed(scene, config, heights, soil) {
     }
     return {mesh:new T.Mesh(geometry,material), refresh};
   }
-  const ground = surface(g).mesh;
+  // Cull 4 m blocks independently in the orbit, stereo and shadow passes.
+  // Copy normals from the full grid so adjacent blocks share the exact same
+  // boundary lighting. Each block contains an integer number of SCM tiles.
+  const block = (n-1)%64 === 0 && 64%config.tileCells === 0 ? 64 : n-1;
+  const width = block+1;
+  const ground = new T.Group();
+  const local = gridIndices(block);
+  for (let y=0; y<n-1; y+=block) for (let x=0; x<n-1; x+=block) {
+    const part = new T.BufferGeometry();
+    part.setIndex(new T.BufferAttribute(local.slice(),1));
+    for (const name of ['position','normal']) {
+      const src = g.attributes[name].array, dest = new Float32Array(3*width*width);
+      for (let j=0; j<width; j++) {
+        const k = 3*((y+j)*n+x);
+        dest.set(src.subarray(k,k+3*width),3*j*width);
+      }
+      part.setAttribute(name,new T.BufferAttribute(dest,3));
+    }
+    ground.add(surface(part).mesh);
+  }
   scene.show(ground);
-  const cull = trackSurface(soil,ground,config,null,surface);
+  const cull = trackSurface(soil,ground,config,null,surface,block);
   if (scene.lite) scene.onView(camera => cull(camera));
   const tray = new T.Mesh(new T.BoxGeometry(2*half,2*half,.35),
                          new T.MeshStandardMaterial({color:0x414c57,roughness:.9}));

@@ -3,6 +3,15 @@
 import * as T from 'three';
 import { terrainLight } from './solar.js';
 
+// Both views reuse projected vertices across differently shaded meshes.
+// Keep their shape fixed so the rasterizer always reads the same fields.
+class Vertex extends T.Vector3 {
+  light = 0; beam = 0; reflectance = 0;
+  q = 0; u = 0; v = 0;
+  wx = 0; wy = 0; wz = 0;
+  tx = 0; ty = 0;
+}
+
 export function canvasRenderer(canvas, axes, colors, sensor = false) {
   const ctx = canvas.getContext('2d');
   let image, depth, width, height;
@@ -53,8 +62,26 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     const det = bx*cy - by*cx;
     if (Math.abs(det) < .001) return;
     const pixels = image.data;
+    // At grazing angles long, thin faces can cover only a few pixels of a
+    // screen-sized bounding box. Bound each scanline by the two active edges.
+    const trim = right-left > 12 && (right-left)*(bottom-top) > Math.abs(det)*2;
+    let lo = a, mid = b, hi = c;
+    if (trim) {
+      if (lo.y > mid.y) { const t = lo; lo = mid; mid = t; }
+      if (mid.y > hi.y) { const t = mid; mid = hi; hi = t; }
+      if (lo.y > mid.y) { const t = lo; lo = mid; mid = t; }
+    }
     for (let y = top; y <= bottom; y++) {
-      for (let x = left; x <= right; x++) {
+      let start = left, end = right;
+      if (trim) {
+        const edge = y < mid.y ? lo : hi;
+        const x0 = lo.x + (hi.x-lo.x)*(y-lo.y)/(hi.y-lo.y);
+        const x1 = y === mid.y ? mid.x : mid.x + (edge.x-mid.x)*(y-mid.y)/(edge.y-mid.y);
+        // Round outward and leave exact pixel coverage to the original test.
+        start = Math.max(left, Math.floor(Math.min(x0,x1)));
+        end = Math.min(right, Math.ceil(Math.max(x0,x1)));
+      }
+      for (let x = start; x <= end; x++) {
         const u = ((x-a.x)*cy - (y-a.y)*cx) / det;
         const v = ((y-a.y)*bx - (x-a.x)*by) / det;
         if (u < 0 || v < 0 || u + v > 1) continue;
@@ -102,6 +129,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
   }
 
   const projection = new T.Matrix4(), mvp = new T.Matrix4(), normals = new T.Matrix3();
+  const frustum = new T.Frustum();
   const sun = new T.Vector3(4, -3, 6).normalize(), normal = new T.Vector3();
   const color = new T.Color(), points = [];
   const tangent = new T.Vector3(), bitangent = new T.Vector3(), world = new T.Vector3();
@@ -118,6 +146,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     if (!mesh.isMesh) return;
     const emitter = mesh.material.userData.emitter;
     if (!soil && !emitter && !mesh.material.isMeshStandardMaterial) return;
+    if (mesh.frustumCulled && !frustum.intersectsObject(mesh)) return;
     const {attributes, index} = mesh.geometry;
     const grain = soil && mesh.material.map.image.data;
     const terrain = mesh.material.userData.terrain;
@@ -129,7 +158,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     if (soil) color.setRGB(1, .99, .97);
     else color.copyLinearToSRGB(mesh.material.color);
     for (let i = 0; i < count; i++) {
-      const p = points[i] ??= new T.Vector3();
+      const p = points[i] ??= new Vertex();
       p.fromBufferAttribute(attributes.position, i);
       if (terrain) world.copy(p).applyMatrix4(mesh.matrixWorld);
       screen(p, mvp);
@@ -237,6 +266,7 @@ export function canvasRenderer(canvas, axes, colors, sensor = false) {
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projection);
     image.data.fill(0);
     depth.fill(Infinity);
     if (lunar) scene.traverseVisible(object => { if (object.isLOD) object.update(camera); });
