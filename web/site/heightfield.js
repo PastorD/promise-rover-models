@@ -6,12 +6,38 @@ import { subdivisions } from './soil.js';
 export function terrainRay({n, half, low, span, tileCells=1}, samples, soil) {
   const scale = (n-1) / (2*half);
   const z = Float64Array.from(samples, h => low + span*h);
+  // Skip the empty prefix of a ray in blocks. Include the shared east and
+  // north edges: either triangle in a cell can reach any of its four corners.
+  const block = 8, side = Math.ceil((n-1)/block);
+  const tops = new Float64Array(side*side).fill(-Infinity);
+  for (let j=0; j<n-1; j++) for (let i=0; i<n-1; i++) {
+    const b = Math.floor(j/block)*side+Math.floor(i/block), k = j*n+i;
+    tops[b] = Math.max(tops[b], z[k], z[k+1], z[k+n], z[k+n+1]);
+  }
   return (origin, directions, offset, limit) => {
     if (Math.abs(origin[0]) > half || Math.abs(origin[1]) > half) return Infinity;
     soil?.flush();
-    return trace(z, n, (origin[0]+half)*scale, (origin[1]+half)*scale, origin[2],
-                 directions[offset]*scale, directions[offset+1]*scale, directions[offset+2],
-                 0, limit, soil?.patches, tileCells);
+    const u = (origin[0]+half)*scale, v = (origin[1]+half)*scale;
+    const x = directions[offset]*scale, y = directions[offset+1]*scale, dz = directions[offset+2];
+    const height = origin[2], rise = soil?.maxRise ?? 0;
+    let i = Math.min(side-1, Math.floor(u/block)), j = Math.min(side-1, Math.floor(v/block));
+    const sx = Math.sign(x), sy = Math.sign(y);
+    const dx = block/Math.abs(x), dy = block/Math.abs(y);
+    let tx = x ? ((i+(x>0))*block-u)/x : Infinity;
+    let ty = y ? ((j+(y>0))*block-v)/y : Infinity;
+    let enter = 0;
+    while (enter < limit && i>=0 && i<side && j>=0 && j<side) {
+      const exit = Math.min(tx,ty,limit);
+      if (height + dz*(dz<0 ? exit : enter) <= tops[j*side+i]+rise+1e-6) {
+        // Back up across the boundary by more than the triangle tolerance.
+        return trace(z, n, u, v, height, x, y, dz, Math.max(0,enter-1e-7), limit,
+                     soil?.patches, tileCells);
+      }
+      enter = exit;
+      if (tx < ty) { i += sx; tx += dx; }
+      else { j += sy; ty += dy; }
+    }
+    return Infinity;
   };
 }
 

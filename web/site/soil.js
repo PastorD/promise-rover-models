@@ -35,7 +35,7 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
   let observer, properties = lunarSoil, wheels = [];
   const stats = {sinkage:0, rut:0, loaded:0, load:0, moved:0};
   const size = subdivisions*subdivisions;
-  let tick = 0, dt;
+  let tick = 0, dt, maxRise = 0;
 
   // One tile covers 1x1 Moon cells or 4x4 playground cells. Use all
   // interior samples for the contact bound, including narrow ripple crests.
@@ -57,7 +57,13 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
   function tileAt(i, j) {
     const key = j*count+i;
     if (!tiles[key]) {
-      tiles[key] = {depth:new Float32Array(size), last:new Uint32Array(size), top:tops[key],
+      // Reuse the undeformed elevation at 500 Hz without allocating a dense
+      // fine grid over the entire course. Keep the interpolation in double precision.
+      const base = new Float64Array(size);
+      for (let v=0; v<subdivisions; v++) for (let u=0; u<subdivisions; u++) {
+        base[v*subdivisions+u] = baseHeight(i*subdivisions+u,j*subdivisions+v);
+      }
+      tiles[key] = {base, depth:new Float32Array(size), last:new Uint32Array(size), top:tops[key],
                     shearX:new Float32Array(size), shearY:new Float32Array(size)};
     }
     return tiles[key];
@@ -70,6 +76,7 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
     dirty.clear();
     for (const wheel of wheels) wheel.displaced = 0;
     tick = 0;
+    maxRise = 0;
     stats.rut = stats.moved = 0;
     begin();
   }
@@ -81,18 +88,41 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
     if (i<0 || j<0 || i>=count || j>=count) return 0;
     return tiles[j*count+i]?.depth[(y%subdivisions)*subdivisions+x%subdivisions] ?? 0;
   }
+  // The renderer uses central differences. Share one padded depth grid
+  // across synchronous updates instead of looking up five tiles per vertex.
+  const pitch = subdivisions+3, depths = new Float32Array(pitch*pitch);
   function flush() {
     if (!dirty.size) return;
     for (const key of dirty) {
       const i = key%count, j = Math.floor(key/count);
       const patch = patches[key] ??= new Float32Array((subdivisions+1)**2);
-      patch.top = -Infinity;
+      const tile = tiles[key];
+      let top = -Infinity;
       for (let v=0; v<=subdivisions; v++) for (let u=0; u<=subdivisions; u++) {
-        const x = i*subdivisions+u, y = j*subdivisions+v;
-        patch[v*(subdivisions+1)+u] = baseHeight(x,y)-depthAt(x,y);
-        patch.top = Math.max(patch.top,patch[v*(subdivisions+1)+u]);
+        const k = v*(subdivisions+1)+u, id = v*subdivisions+u;
+        let depth;
+        if (tile && v<subdivisions && u<subdivisions) {
+          depth = tile.depth[id];
+          patch[k] = tile.base[id]-depth;
+        } else {
+          const x = i*subdivisions+u, y = j*subdivisions+v;
+          depth = depthAt(x,y);
+          patch[k] = baseHeight(x,y)-depth;
+        }
+        depths[(v+1)*pitch+u+1] = depth;
+        top = Math.max(top,patch[k]);
       }
-      observer?.update(key, i, j, patch);
+      patch.top = top;
+      if (observer) {
+        const x = i*subdivisions, y = j*subdivisions, edge = subdivisions+1;
+        for (let k=0; k<=subdivisions; k++) {
+          depths[k+1] = depthAt(x+k,y-1);
+          depths[(pitch-1)*pitch+k+1] = depthAt(x+k,y+edge);
+          depths[(k+1)*pitch] = depthAt(x-1,y+k);
+          depths[(k+2)*pitch-1] = depthAt(x+edge,y+k);
+        }
+        observer.update(key, i, j, patch, depths, pitch);
+      }
     }
     dirty.clear();
   }
@@ -111,6 +141,11 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
     if (v===1 && j && patches[key-count]) dirty.add(key-count);
     if (u===subdivisions-1 && i<count-1 && patches[key+1]) dirty.add(key+1);
     if (v===subdivisions-1 && j<count-1 && patches[key+count]) dirty.add(key+count);
+    // A vertex at a four-way seam also belongs to the diagonal mesh. Its
+    // height can be unchanged while a neighbouring column changes its slope.
+    if ((!u && v===1 || !v && u===1) && i && j && patches[key-count-1]) dirty.add(key-count-1);
+    if (!u && v===subdivisions-1 && i && j<count-1 && patches[key+count-1]) dirty.add(key+count-1);
+    if (!v && u===subdivisions-1 && j && i<count-1 && patches[key-count+1]) dirty.add(key-count+1);
   }
 
   // Move the unloaded reference surface too. Later wheels can load,
@@ -122,7 +157,9 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
     tile.depth[id] -= amount;
     tile.rise ??= new Float32Array(size);
     tile.rise[id] = Math.max(0,-tile.depth[id]);
-    tile.top = Math.max(tile.top,baseHeight(a,b)-tile.depth[id]);
+    // Conservative padding for the static lidar bounds, including slumped banks.
+    maxRise = Math.max(maxRise,tile.rise[id]);
+    tile.top = Math.max(tile.top,tile.base[id]-tile.depth[id]);
     changed(j*count+i,i,j,u,v);
   }
 
@@ -204,16 +241,22 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
       if (top < -radius*c - Math.abs(s)*width/2) continue;
       let tile = tiles[key];
       const left = i*cell-half-x, bottom = j*cell-half-y;
-      const x0 = Math.max(0,Math.ceil((-dx-left)/step));
-      const x1 = Math.min(subdivisions-1,Math.floor((dx-left)/step));
-      const y0 = Math.max(0,Math.ceil((-dy-bottom)/step));
-      const y1 = Math.min(subdivisions-1,Math.floor((dy-bottom)/step));
+      // Only a chord of the wheel can reach this tile. Even at the lower
+      // edge of a cambered tread, rz = s*side - c*down must be below top.
+      const minDown = Math.max(0,(-top-Math.abs(s)*width/2)/c);
+      const chord = Math.sqrt(Math.max(0,radius*radius-minDown*minDown))+1e-8;
+      const spanX = Math.abs(fx)*chord + Math.abs(lx)*reach;
+      const spanY = Math.abs(fy)*chord + Math.abs(ly)*reach;
+      const x0 = Math.max(0,Math.ceil((-spanX-left)/step));
+      const x1 = Math.min(subdivisions-1,Math.floor((spanX-left)/step));
+      const y0 = Math.max(0,Math.ceil((-spanY-bottom)/step));
+      const y1 = Math.min(subdivisions-1,Math.floor((spanY-bottom)/step));
       for (let v=y0; v<=y1; v++) {
         const ry = bottom+v*step;
         for (let u=x0; u<=x1; u++) {
           const rx = left+u*step;
           const a = rx*fx+ry*fy;
-          if (Math.abs(a) >= radius) continue;
+          if (Math.abs(a) >= radius || Math.abs(a) > chord) continue;
           const b = rx*lx+ry*ly;
           const down = Math.sqrt(radius*radius-a*a);
           const side = (b-s*down)/c;
@@ -221,19 +264,20 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
           if (Math.abs(side) >= width/2 || rz >= top) continue;
           const id = v*subdivisions+u;
           const rise = tile?.rise?.[id] ?? 0;
-          const ground = baseHeight(i*subdivisions+u,j*subdivisions+v)+rise;
+          const ground = tile ? tile.base[id]+rise : baseHeight(i*subdivisions+u,j*subdivisions+v);
           const depth = ground-z-rz;
-          if (depth <= 0) continue;
+          // Grouser relief can only reduce penetration. Skip the angular
+          // profile entirely for unloaded columns in an existing track.
+          const old = tile ? tile.depth[id]+rise : 0;
+          if (depth <= old) continue;
           // Approximate the 48 curved grousers with a shallow periodic
           // envelope. Wheel phase, including slip, determines the spacing.
           const across = 2*side/width;
           const angle = 48*(phase+Math.atan2(a,down))+.65*Math.sin(4*across);
           const gap = .002*(1-Math.cos(angle))+.006*across**8;
           const penetration = depth-gap;
-          if (penetration <= 0) continue;
-          tile ??= tileAt(i,j);
-          const old = tile.depth[id]+rise;
           if (penetration <= old) continue;
+          tile ??= tileAt(i,j);
 
           // Elastic unloading/reloading up to the Bekker yield envelope.
           // Only exceeding the historical load can deepen the permanent rut.
@@ -331,6 +375,6 @@ export function createSoil({n, half, low, span, tileCells=1}, samples) {
     enable(true);
     return {enable, apply, dispose:() => velocity.delete()};
   }
-  return {bind, reset, stats, patches, flush, step, depthAt,
+  return {bind, reset, stats, patches, flush, step, depthAt, get maxRise() { return maxRise; },
           observe(listener) { observer = listener; }};
 }

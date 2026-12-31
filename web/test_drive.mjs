@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import load from '@mujoco/mujoco';
-import { Group, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, Vector3 } from 'three';
 import { manualCommand } from './site/controls.js';
 import { frustum, mujocoLens, opticalLens } from './site/frustums.js';
 import { frontLights, radiantIntensity } from './site/lamps.js';
 import { rockField } from './site/rocks.js';
 import { sunPosition, sunlight, lightGrid, filterShadow, terrainLight, regolith } from './site/solar.js';
 import { terrainRay } from './site/heightfield.js';
+import { gridIndices, trackSurface } from './site/tracks.js';
 import { beachSand, createSoil, looseSand, lunarSoil, subdivisions } from './site/soil.js';
 import { createDrive } from './site/drive.js';
 
@@ -78,7 +79,33 @@ for (const [keys, angle, sign] of [['a',30,0], ['d',-30,0], ['wa',30,1], ['sd',-
 drive.reset();
 assert(drive.setPose(byAngle(0)) >= 1);
 const buffer = asset('os1.bin');
-const scanner = drive.scanner(lidar, new Float32Array(buffer.buffer, buffer.byteOffset, buffer.length / 4));
+const rays = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.length/4);
+const subset = rays.filter((_, i) => Math.floor(i/3) % 32 === 0);
+
+// Independently trace each beam through MuJoCo, bypassing the batch mask.
+// Check the return order and finite floor edges as well as obstacle ranges.
+function checkRanges(sim, terrain) {
+  const scanner = sim.scanner(lidar,subset,terrain);
+  const {size,points} = scanner.update(true);
+  const site = sim.data.site(lidar.frame), origin = site.xpos.slice(), R = site.xmat.slice();
+  const ray = sim.surfaceRay(terrain);
+  let count = 0;
+  for (let i=0; i<subset.length; i+=3) {
+    const direction = [0,3,6].map(k => R[k]*subset[i]+R[k+1]*subset[i+1]+R[k+2]*subset[i+2]);
+    const d = ray(origin,direction,lidar.max_range_m);
+    if (d<lidar.min_range_m || !Number.isFinite(d)) continue;
+    for (let j=0; j<3; j++) {
+      assert.equal(points[3*count+j],Math.fround(origin[j]+direction[j]*d),'OS1 beam '+i/3);
+    }
+    count++;
+  }
+  assert.equal(size,count);
+  site.delete();
+  scanner.dispose();
+}
+
+checkRanges(drive);
+const scanner = drive.scanner(lidar, rays);
 const scan = scanner.update();
 assert(scan.size > 10000);
 assert.equal(scanner.update(), null);
@@ -173,6 +200,7 @@ function terrainFootprint(sim, fieldRay) {
 }
 assert(Math.abs(Math.max(...terrainFootprint(drive))-.46)<1e-5);
 drive.setTilt(Math.PI/6, true);
+checkRanges(drive);
 const tilted = cam.pose();
 assert(tilted.position[2] < level[2] && Math.abs(tilted.rotation[8]-.5) < 1e-5);
 for (const lens of drive.stereoPoses().map(mujocoLens)) {
@@ -186,6 +214,7 @@ const ids = courses.bridge.map(part => bridge.data.geom(part.name).id);
 bridge.reset();
 assert(Math.abs(Math.max(...terrainFootprint(bridge))-.56)<1e-5);
 bridge.setTilt(Math.PI/15, true);
+checkRanges(bridge);
 bridge.setPose(byAngle(0));
 const crossed = new Set();
 for (let i=0; i<Math.round(30/dt); i++) {
@@ -204,6 +233,22 @@ assert(bridge.data.qpos[0] > 20 && Math.abs(bridge.data.qpos[1]) < 1);
 console.log('Crossed both planks, approach, exit and staggered slopes');
 
 const moon = courses.moon, raw = asset('moon.bin');
+// A horizontal ray clears the original flat grid, but must still see sand
+// pushed above it in another block. Check both directions and the range cap.
+{
+  const config = {n:25, half:12, low:0, span:1};
+  const patches = [], m = subdivisions;
+  const bank = new Float32Array((m+1)**2);
+  for (let j=0; j<=m; j++) bank[j*(m+1)+m/2] = .125;
+  bank.top = .125;
+  patches[12*24+12] = bank;
+  const ray = terrainRay(config,new Float32Array(25**2),{patches,maxRise:.125,flush() {}});
+  for (const sign of [-1,1]) {
+    const start = [.5-sign*11,.5,.0625], dir = [sign,0,0];
+    assert(Math.abs(ray(start,dir,0,22)-(11-.5/m))<1e-8);
+    assert.equal(ray(start,dir,0,10),Infinity);
+  }
+}
 // Integrate the angular intensity over one hemisphere, in W/sr × sr.
 let power = 0;
 for (let i=0; i<10000; i++) power += radiantIntensity((i+.5)/10000)*2*Math.PI/10000;
@@ -279,8 +324,6 @@ rover.reset();
 const lunarFootprint = terrainFootprint(rover,field);
 assert(Math.min(...lunarFootprint)<-.1 && Math.max(...lunarFootprint)>.1);
 rover.setPose(byAngle(0));
-const rays = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.length/4);
-const subset = rays.filter((_, i) => Math.floor(i/3) % 32 === 0);
 const native = rover.scanner(lidar, subset);
 const fast = rover.scanner(lidar, subset, field);
 function compareLidar() {
@@ -438,6 +481,15 @@ function testPlayground(config) {
   // from darkening a texture or simply lowering columns in the wheel path.
   const virgin = terrainRay(config,samples);
   const rise = (x,y) => z(x,y)-(4-virgin([x,y,4],[0,0,-1],0,8));
+  // Use the real mesh observer and verify the padded samples against direct
+  // lookups, including slopes across terrain block and SCM tile boundaries.
+  const ground = new Group(), block = 64, indices = gridIndices(block);
+  const blocks = ((n-1)/block)**2;
+  for (let i=0; i<blocks; i++) {
+    const g = new BufferGeometry().setIndex(new BufferAttribute(indices.slice(),1));
+    ground.add(new Mesh(g));
+  }
+  trackSurface(soil,ground,config,null,null,block);
   for (const gravity of [1.62,9.81]) {
     drive.setGravity(gravity);
     drive.reset(true,{x:spawn,y:bands.y,properties:looseSand});
@@ -451,6 +503,19 @@ function testPlayground(config) {
     const profile = Array.from({length:50},(_,i)=>z(toe+i*soil.step,y));
     assert(Math.max(...profile)-Math.min(...profile)<sections[0].height*.6, 'Band should flatten');
     assert(z(spawn,y)<-.025);
+    const tiles = ground.children.slice(0,blocks);
+    assert(tiles.filter(t=>t.geometry.index.array.some((v,i)=>v!==indices[i])).length>1);
+    for (const mesh of ground.children.slice(blocks)) {
+      const {position,rut} = mesh.geometry.attributes;
+      for (let k=0; k<position.count; k++) {
+        const x = Math.round((position.getX(k)+config.half)/soil.step);
+        const y = Math.round((position.getY(k)+config.half)/soil.step);
+        const depth = soil.depthAt, gap = 2*soil.step;
+        assert.equal(rut.getZ(k),depth(x,y));
+        assert.equal(rut.getX(k),Math.fround((depth(x+1,y)-depth(x-1,y))/gap));
+        assert.equal(rut.getY(k),Math.fround((depth(x,y+1)-depth(x,y-1))/gap));
+      }
+    }
     // Axles use different tracks, so search for the bank on each shoulder.
     for (const side of [-1,1]) {
       const bank = Array.from({length:28},(_,i)=>z(spawn,y+side*(.15+i*soil.step)));
@@ -463,10 +528,13 @@ function testPlayground(config) {
   drive.setGravity(1.62);
   drive.reset(true,start);
   assert.equal(soil.stats.moved,0);
+  assert.equal(ground.children.length,blocks);
+  for (const mesh of ground.children) assert.deepEqual(mesh.geometry.index.array,indices);
   assert.equal(z(spawn,y+.28),0);
   const scan = drive.scanner(lidar,subset,ray);
   const rockScan = scan.update(true);
   assert(rockScan.hits.subarray(0,rockScan.size).some(Boolean),'OS1 should detect the pile');
+  checkRanges(drive,ray);
   scan.dispose();
   const free = pile.stones.flatMap((s,i) => s.radius ? [drive.address('cobble_'+i)] : []);
   const initial = drive.data.qpos.slice();
@@ -481,8 +549,10 @@ function testPlayground(config) {
     if (soil.stats.loaded && support>soil.stats.load+100) mixed = true;
   }
   assert(mixed && travel()>.08 && drive.data.qpos[0]>pile.x+1.5);
+  checkRanges(drive,ray);
   drive.reset(true,start);
   assert.equal(travel(),0);
+  assert.equal(soil.maxRise,0);
   drive.dispose();
   console.log('Playground grades, wavelengths, three SCM presets, berms, rock pile, lidar and wheel forces passed');
 }

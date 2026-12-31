@@ -88,6 +88,10 @@ export function viewport(course) {
     sun.color.set(0xfff9f0);
   }
   sun.castShadow = true;
+  // Orbiting a paused simulation normally changes only the eye, not the
+  // Sun's depth map. Animated clips and the joint explorer update as usual.
+  sun.shadow.autoUpdate = !driving;
+  const shadowLODs = [], center = new T.Vector3();
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {left:-3, right:3, top:3, bottom:-3, near:.5, far:16});
   sun.shadow.normalBias = .008;
@@ -204,6 +208,7 @@ export function viewport(course) {
     sun.position.copy(origin).add(offset);
     sun.intensity = solar.daylight*3.6;
     sun.castShadow = solar.daylight > 0;
+    sun.shadow.needsUpdate = true;
     sensorDirty = true;
     redraw();
   }
@@ -241,7 +246,10 @@ export function viewport(course) {
         const width = Math.min(out.width, canvas.width, canvas.height * sensor.aspect);
         const height = width/sensor.aspect, ratio = renderer.getPixelRatio();
         renderer.setViewport(0, 0, width/ratio, height/ratio);
+        // The rover is hidden only for this pass. Both maps must be fresh.
+        sun.shadow.needsUpdate = true;
         renderer.render(scene, sensor);
+        sun.shadow.needsUpdate = true;
         ctx.clearRect(0, 0, out.width, out.height);
         ctx.drawImage(canvas, 0, canvas.height-height, width, height, 0, 0, out.width, out.height);
         renderer.setViewport(0, 0, canvas.width/ratio, canvas.height/ratio);
@@ -282,8 +290,16 @@ export function viewport(course) {
       snapshot();
     }
     prepareView(camera, renderer);
-    if (context) renderer.render(scene, camera);
-    else renderer.render(scene, camera, grid, markers, origin);
+    if (context) {
+      // Zooming can change a rock's silhouette even while physics is paused.
+      if (!sun.shadow.needsUpdate && sun.castShadow) {
+        sun.shadow.needsUpdate = shadowLODs.some(lod => {
+          const d = camera.position.distanceTo(center.setFromMatrixPosition(lod.matrixWorld))/camera.zoom;
+          return lod.getObjectForDistance(d) !== lod.levels[lod.getCurrentLevel()].object;
+        });
+      }
+      renderer.render(scene, camera);
+    } else renderer.render(scene, camera, grid, markers, origin);
     compass(camera);
     for (const drawOverlay of overlays) drawOverlay(camera);
     const placed = [];
@@ -314,6 +330,7 @@ export function viewport(course) {
     if (follow && $('angle').value === 'tracks') trackView();
     sun.target.position.copy(origin);
     sun.position.copy(origin).add(offset);
+    sun.shadow.needsUpdate = true;
     grid.position.set(Math.round(x/10)*10, Math.round(y/10)*10, 0);
     floor.position.set(x, y, -.004);
     redraw();
@@ -321,11 +338,13 @@ export function viewport(course) {
   track(0, 0, false);
   function show(object) {
     object.traverse(node => {
+      if (node.isLOD && driving) shadowLODs.push(node);
       if (node.isMesh) {
         node.castShadow = node.receiveShadow = true;
       }
     });
     scene.add(object);
+    sun.shadow.needsUpdate = true;
     redraw();
   }
   function fitFrustums(points,forward) {

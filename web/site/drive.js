@@ -1,3 +1,5 @@
+import { createScanner, worldGroups } from './lidar.js';
+
 // The browser and numerical tests share the same MuJoCo WebAssembly instance per drive.
 export function createDrive(mj, xml, heights, soil) {
   const model = mj.MjModel.from_xml_string(xml);
@@ -146,61 +148,5 @@ export function createDrive(mj, xml, heights, soil) {
         mj.mj_step2(model, data);
       } else mj.mj_step(model, data);
     }
-  };
-}
-
-// Same ray groups as scripts/mujoco_sensors.py. Only the world is visible
-// to the scanner. The physical rover collision proxies are in group 3.
-function worldGroups(fieldRay) {
-  // The terrain is in group 4. Test it separately when using grid traversal.
-  return [1, 1, 1, 0, fieldRay ? 0 : 1, 0];
-}
-
-function createScanner(mj, model, data, site, ground, config, rays, fieldRay) {
-  const count = rays.length / 3;
-  const groups = worldGroups(fieldRay);
-  const directions = new Float64Array(rays.length);
-  const ids = new mj.IntBuffer(count), ranges = new mj.DoubleBuffer(count);
-  const body = model.site_bodyid[site];
-  const points = new Float32Array(rays.length);
-  const hits = new Uint8Array(count);
-  let nextScan = 0;
-  return {
-    update(force = false) {
-      if (!force && data.time + 1e-9 < nextScan) return null;
-      mj.mj_fwdPosition(model, data);
-      const origin = data.site_xpos.slice(site*3, site*3+3);
-      const R = data.site_xmat.subarray(site*9, site*9+9);
-      for (let i = 0; i < rays.length; i += 3) {
-        const x = rays[i], y = rays[i+1], z = rays[i+2];
-        directions[i]   = R[0]*x + R[1]*y + R[2]*z;
-        directions[i+1] = R[3]*x + R[4]*y + R[5]*z;
-        directions[i+2] = R[6]*x + R[7]*y + R[8]*z;
-      }
-      mj.mj_multiRay(model, data, origin, directions, groups, true, body,
-                     ids, ranges, null, count, config.max_range_m);
-      const distance = ranges.GetView(), geoms = ids.GetView();
-      let size = 0;
-      for (let i = 0; i < count; i++) {
-        let d = distance[i], obstacle = geoms[i] !== ground;
-        if (fieldRay) {
-          const soil = fieldRay(origin, directions, i*3, d >= 0 ? d : config.max_range_m);
-          if (Number.isFinite(soil) && (d < 0 || soil < d)) {
-            d = soil;
-            obstacle = false;
-          }
-        }
-        if (!(d >= config.min_range_m && d <= config.max_range_m)) continue;
-        for (let axis = 0; axis < 3; axis++) {
-          points[3*size+axis] = origin[axis] + directions[3*i+axis]*d;
-        }
-        hits[size++] = obstacle;
-      }
-      // Align with the simulation clock even when the renderer skips a frame.
-      const tick = Math.floor((data.time + 1e-9) * config.rate_hz);
-      nextScan = (tick + 1) / config.rate_hz;
-      return {points, hits, size};
-    },
-    dispose() { ids.delete(); ranges.delete(); }
   };
 }
